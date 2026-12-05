@@ -36,6 +36,7 @@ const sources = {
   contours: { type: 'vector', tiles: [demSource.contourProtocolUrl({ thresholds: { 10: [100, 500], 11: [50, 200], 12: [50, 200], 13: [20, 100], 14: [10, 50], 15: [10, 50] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours' })], maxzoom: 15 },
   aims: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
   sites: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+  dragons: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
 };
 const layers = [{ id: 'bg', type: 'background', paint: { 'background-color': '#d9cfb8' } }];
 for (const [k, b] of Object.entries(BASES)) {
@@ -47,6 +48,12 @@ layers.push(
   { id: 'hydro', type: 'raster', source: 'hydro', layout: { visibility: 'none' } },
   { id: 'ct-line', type: 'line', source: 'contours', 'source-layer': 'contours', paint: { 'line-color': '#6b3a12', 'line-opacity': ['match', ['get', 'level'], 1, 0.85, 0.45], 'line-width': ['match', ['get', 'level'], 1, 1.4, 0.6] } },
   { id: 'ct-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', filter: ['>', ['get', 'level'], 0], layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], ''], 'text-size': 11, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#5a2e0c', 'text-halo-color': '#f3e6c4', 'text-halo-width': 1.4 } },
+  { id: 'dr-mtn', type: 'line', source: 'dragons', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'kind'], 'water']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c0392b', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 14, 3.5], 'line-opacity': 0.75 } },
+  { id: 'dr-water', type: 'line', source: 'dragons', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'kind'], 'water']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1f7ad1', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 14, 3.5], 'line-opacity': 0.8 } },
+  { id: 'dr-hl-mtn', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff3b1f', 'line-width': 7, 'line-blur': 0.5 } },
+  { id: 'dr-hl-water', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#29a8ff', 'line-width': 7, 'line-blur': 0.5 } },
+  { id: 'dr-pt', type: 'circle', source: 'dragons', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': ['match', ['get', 'kind'], 'water', '#1f7ad1', '#7b2212'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } },
+  { id: 'dr-hl-pt', type: 'symbol', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'text-field': ['get', 'label'], 'text-size': 13, 'text-offset': [0, 1.3], 'text-font': ['Noto Sans Regular'], 'text-allow-overlap': true }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.6 } },
   { id: 'aim-line', type: 'line', source: 'aims', paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [2, 1] } },
   { id: 'site-pt', type: 'circle', source: 'sites', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 13, 9], 'circle-color': '#b8322a', 'circle-stroke-color': '#ffe7a8', 'circle-stroke-width': 2 } },
   { id: 'site-lbl', type: 'symbol', source: 'sites', minzoom: 9, layout: { 'text-field': ['get', 'label'], 'text-size': 13, 'text-offset': [0, 1.3], 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } },
@@ -68,7 +75,7 @@ const vis = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' :
 
 map.on('load', () => {
   const b = store.get('base', 'topo'); $('#base').value = b; setBase(b);
-  drawSites(); updateAll();
+  drawSites(); drawDragons(); updateAll();
 });
 map.on('move', () => { updateOverlay(); updateTop(); });
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }); });
@@ -79,6 +86,7 @@ $('#exag').oninput = (e) => { $('#exagV').textContent = e.target.value + '×'; i
 $('#tShade').onchange = (e) => vis('shade', e.target.checked);
 $('#tContour').onchange = (e) => { vis('ct-line', e.target.checked); vis('ct-lbl', e.target.checked); };
 $('#tHydro').onchange = (e) => vis('hydro', e.target.checked);
+$('#tDragon').onchange = (e) => { for (const id of ['dr-mtn', 'dr-water', 'dr-hl-mtn', 'dr-hl-water', 'dr-pt', 'dr-hl-pt']) vis(id, e.target.checked); };
 $('#b2d').onclick = () => map.easeTo({ pitch: 0 });
 $('#b3d').onclick = () => map.easeTo({ pitch: 60 });
 $('#bLoc').onclick = () => geo.trigger();
@@ -245,7 +253,7 @@ function renderAim() {
   if (S.origin) out.push(`<p class="note">穴點 ${S.origin.lat.toFixed(5)}, ${S.origin.lon.toFixed(5)}</p>`);
   const x = S.aims.xiang;
   if (x) out.push(readBlock('向／朝山', AIM.xiang.c, x.az, x.d));
-  if (S.aims.zuo) out.push(readBlock('坐山／來龍', AIM.zuo.c, S.aims.zuo.az, S.aims.zuo.d));
+  if (S.aims.zuo) { out.push(readBlock('坐山／來龍入首', AIM.zuo.c, S.aims.zuo.az, S.aims.zuo.d)); if (!x) out.push(readBlock('向（坐的對面，未點朝山）', AIM.xiang.c, norm(S.aims.zuo.az + 180))); }
   else if (x) out.push(readBlock('坐山（向的對面）', AIM.zuo.c, norm(x.az + 180)));
   if (S.aims.shui) out.push(readBlock('水口', AIM.shui.c, S.aims.shui.az, S.aims.shui.d));
   $('#aimOut').innerHTML = out.join('') || '<p class="note">尚未定向。</p>';
@@ -270,23 +278,98 @@ function parseCSV(txt) {
     const o = { lat: +r[iLat], lon: +r[iLon] }; for (const [n, i] of pick) o[n] = r[i]; o.name = (o['名次'] ? '#' + o['名次'] + ' ' : '') + (o['鄉鎮'] || ''); return o;
   }).filter((o) => isFinite(o.lat) && isFinite(o.lon));
 }
+// 龍脈資料：{type:'Feature', properties:{kind:'mtn'|'water'|'other', site, label}, geometry}
+const idb = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('xunlong', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+  async get(k) { try { const db = await this.open(); return await new Promise((ok) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); } catch { return undefined; } },
+  async set(k, v) { try { const db = await this.open(); db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch {} },
+};
+S.dragons = [];
+const WATER_RE = /水|河|溪|川|water|river|stream|outlet/i, MTN_RE = /山|龍|祖|脈|峽|入首|父母|ridge|mountain|dragon|peak/i;
+function kindOf(text) { return WATER_RE.test(text) ? 'water' : MTN_RE.test(text) ? 'mtn' : 'other'; }
+function siteKeyOf(name, props) {
+  const v = props && (props['名次'] ?? props.rank ?? props.site ?? props.site_rank ?? props.candidate ?? props.site_id);
+  if (v != null && v !== '') return String(v).trim();
+  const m = String(name || '').match(/^\s*#?(\d+)/); return m ? m[1] : '';
+}
+function normFeature(geom, name, props) {
+  props = props || {};
+  const txt = [name, props.kind, props.type, props['類別'], props.role, props.name].filter(Boolean).join(' ');
+  let kind = props.kind === 'water' || props.kind === 'mtn' ? props.kind : kindOf(txt);
+  return { type: 'Feature', geometry: geom, properties: { kind, site: siteKeyOf(name, props), label: String(name || props.name || props.label || '') } };
+}
+function kmlCoords(el) { return (el?.textContent || '').trim().split(/\s+/).map((t) => t.split(',').map(Number)).filter((c) => c.length >= 2 && isFinite(c[0]) && isFinite(c[1])).map((c) => [c[0], c[1]]); }
 function parseKML(txt) {
   const doc = new DOMParser().parseFromString(txt, 'application/xml');
-  return [...doc.getElementsByTagName('Placemark')].map((p) => {
-    const c = (p.getElementsByTagName('coordinates')[0]?.textContent || '').trim().split(/\s+/)[0].split(',');
-    return { name: p.getElementsByTagName('name')[0]?.textContent?.trim() || '', lat: +c[1], lon: +c[0] };
-  }).filter((o) => isFinite(o.lat) && isFinite(o.lon));
+  const sites = [], feats = [];
+  for (const p of doc.getElementsByTagName('Placemark')) {
+    if (p.getElementsByTagName('visibility')[0]?.textContent?.trim() === '0') continue; // 隱藏資料夾（未達兩路交會）不匯入
+    const name = p.getElementsByTagName('name')[0]?.textContent?.trim() || '';
+    const props = {}; for (const d of p.getElementsByTagName('Data')) props[d.getAttribute('name')] = d.getElementsByTagName('value')[0]?.textContent;
+    for (const ls of p.getElementsByTagName('LineString')) {
+      const c = kmlCoords(ls.getElementsByTagName('coordinates')[0]); if (c.length > 1) feats.push(normFeature({ type: 'LineString', coordinates: c }, name, props));
+    }
+    const pt = p.getElementsByTagName('Point')[0];
+    if (pt) {
+      const c = kmlCoords(pt.getElementsByTagName('coordinates')[0])[0]; if (!c) continue;
+      const m = name.match(/^\s*(\d+)\.\s*(.+)$/);
+      if (!m && /少祖|太祖|父母|入首|過峽|水口|祖山|outlet|peak/i.test(name)) feats.push(normFeature({ type: 'Point', coordinates: c }, name, props));
+      else sites.push({ name: m ? '#' + m[1] + ' ' + m[2] : name, '名次': m ? m[1] : '', lat: c[1], lon: c[0] });
+    }
+  }
+  return { sites, feats };
+}
+function parseGeoJSON(txt) {
+  const g = JSON.parse(txt), list = g.type === 'FeatureCollection' ? g.features : g.type === 'Feature' ? [g] : [];
+  const sites = [], feats = [];
+  for (const f of list) {
+    if (!f || !f.geometry) continue;
+    const p = f.properties || {}, name = p.name || p.label || p['名稱'] || '';
+    const isSite = f.geometry.type === 'Point' && (p.kind === 'site' || p['類別'] === '穴' || (!WATER_RE.test(name + ' ' + (p.kind || '')) && !MTN_RE.test(name + ' ' + (p.kind || ''))));
+    if (isSite) { const [lon, lat] = f.geometry.coordinates; const k = siteKeyOf(name, p); sites.push({ ...p, name: (k ? '#' + k + ' ' : '') + (p['鄉鎮'] || name), '名次': k, lat, lon }); }
+    else feats.push(normFeature(f.geometry, name, p));
+  }
+  return { sites, feats };
 }
 $('#fSites').onchange = async (e) => {
   const file = e.target.files[0]; if (!file) return;
   try {
-    const txt = await file.text();
-    S.sites = /\.kml$/i.test(file.name) || txt.trimStart().startsWith('<') ? parseKML(txt) : parseCSV(txt);
-    store.set('sites', S.sites); drawSites(); renderSiteList(); toast(`已匯入 ${S.sites.length} 處`);
+    const txt = await file.text(), t0 = txt.trimStart();
+    let r;
+    if (/\.(geo)?json$/i.test(file.name) || t0.startsWith('{')) r = parseGeoJSON(txt);
+    else if (/\.kml$/i.test(file.name) || t0.startsWith('<')) r = parseKML(txt);
+    else r = { sites: parseCSV(txt), feats: [] };
+    const msg = [];
+    if (r.sites.length) {
+      // 以名次合併：保留 CSV 的詳細欄位
+      const byKey = new Map(S.sites.map((s) => [s['名次'] || s.name, s]));
+      for (const s of r.sites) { const k = s['名次'] || s.name; byKey.set(k, { ...(byKey.get(k) || {}), ...s }); }
+      S.sites = [...byKey.values()]; store.set('sites', S.sites); msg.push(`穴位 ${r.sites.length} 處`);
+    }
+    if (r.feats.length) {
+      const keyOf = (f) => f.properties.site + '|' + f.properties.label;
+      const m = new Map(S.dragons.map((f) => [keyOf(f), f])); for (const f of r.feats) m.set(keyOf(f), f);
+      S.dragons = [...m.values()]; idb.set('dragons', S.dragons);
+      const nW = r.feats.filter((f) => f.properties.kind === 'water').length, nM = r.feats.filter((f) => f.properties.kind === 'mtn').length;
+      msg.push(`山龍 ${nM}、水龍 ${nW} 筆`);
+    }
+    drawSites(); drawDragons(); renderSiteList(); toast(msg.length ? '已匯入 ' + msg.join('，') : '檔案裡沒有可用的資料');
   } catch (err) { toast('匯入失敗：' + err.message); }
   e.target.value = '';
 };
-$('#bSitesClear').onclick = () => { S.sites = []; store.set('sites', []); drawSites(); renderSiteList(); };
+function drawDragons() {
+  map.getSource('dragons')?.setData({ type: 'FeatureCollection', features: S.dragons });
+  $('#dragonInfo').textContent = S.dragons.length ? `已載入龍脈 ${S.dragons.length} 筆（山龍 ${S.dragons.filter((f) => f.properties.kind === 'mtn').length}、水龍 ${S.dragons.filter((f) => f.properties.kind === 'water').length}）` : '尚無龍脈線。匯入含「來龍」「水路」線的 KML 或 GeoJSON 即可。';
+}
+function highlightSite(key) {
+  const k = ['==', ['get', 'site'], key || '__none__'], line = ['==', ['geometry-type'], 'LineString'];
+  map.setFilter('dr-hl-mtn', ['all', k, line, ['!=', ['get', 'kind'], 'water']]);
+  map.setFilter('dr-hl-water', ['all', k, line, ['==', ['get', 'kind'], 'water']]);
+  map.setFilter('dr-hl-pt', ['all', k, ['==', ['geometry-type'], 'Point']]);
+}
+idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d; if (map.loaded()) drawDragons(); else map.once('load', drawDragons); } });
+$('#bSitesClear').onclick = () => { S.sites = []; store.set('sites', []); S.dragons = []; idb.set('dragons', []); drawSites(); drawDragons(); renderSiteList(); highlightSite(''); };
 $('#qSites').oninput = renderSiteList;
 function drawSites() {
   map.getSource('sites')?.setData({ type: 'FeatureCollection', features: S.sites.map((s, i) => ({ type: 'Feature', properties: { i, label: s.name }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) });
@@ -300,7 +383,23 @@ $('#siteList').onclick = (e) => { const el = e.target.closest('.site'); if (el) 
 function goSite(i) {
   const s = S.sites[i]; if (!s) return;
   S.origin = { lat: s.lat, lon: s.lon }; S.aims = {};
-  map.flyTo({ center: [s.lon, s.lat], zoom: 15, pitch: S.overlay ? 0 : 55 });
+  const key = s['名次'] || '', mine = key ? S.dragons.filter((f) => f.properties.site === key) : [];
+  highlightSite(key);
+  // 自動定向：坐山取來龍線上距穴 150–400 m 的點（入首方向），水口取水口點
+  const ridge = mine.find((f) => f.properties.kind === 'mtn' && f.geometry.type === 'LineString');
+  if (ridge) {
+    const cs = ridge.geometry.coordinates, d0 = (c) => dist(S.origin, { lat: c[1], lon: c[0] });
+    const near = d0(cs[0]) < d0(cs[cs.length - 1]) ? cs : [...cs].reverse();
+    const c = near.find((c) => d0(c) >= 150) || near[near.length - 1];
+    S.aims.zuo = { lat: c[1], lon: c[0], az: bearing(S.origin, { lat: c[1], lon: c[0] }), d: d0(c) };
+  }
+  const sk = mine.find((f) => f.properties.kind === 'water' && f.geometry.type === 'Point');
+  if (sk) { const [lon, lat] = sk.geometry.coordinates; S.aims.shui = { lat, lon, az: bearing(S.origin, { lat, lon }), d: dist(S.origin, { lat, lon }) }; }
+  if (mine.length) {
+    const b = new maplibregl.LngLatBounds([s.lon, s.lat], [s.lon, s.lat]);
+    for (const f of mine) (f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach((c) => b.extend(c));
+    map.fitBounds(b, { padding: 60, pitch: S.overlay ? 0 : 50, maxZoom: 15 });
+  } else map.flyTo({ center: [s.lon, s.lat], zoom: 15, pitch: S.overlay ? 0 : 55 });
   toast('已設為穴點：' + s.name); updateAll();
 }
 map.on('click', 'site-pt', (e) => {
