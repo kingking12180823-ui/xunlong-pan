@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="尋龍盤">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>尋龍盤</title>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<!-- 地圖上的羅盤（以畫面中心為立極點） -->
+<div id="overlay" class="hidden">
+  <svg id="lpMap" viewBox="-70 -70 1140 1140"><g id="lpMapRot"></g><g id="lpMapSky"></g></svg>
+</div>
+<div id="crossC" class="hidden"></div>
+
+<header id="top">
+  <div id="readout">尋龍盤</div>
+  <div id="sub"></div>
+</header>
+
+<nav id="bar">
+  <button data-p="pLayers">圖層</button>
+  <button data-p="pLuopan">羅盤</button>
+  <button data-p="pSky">天星日晷</button>
+  <button data-p="pAim">定向</button>
+  <button data-p="pSites">穴位</button>
+</nav>
+
+<section id="sheet" class="hidden">
+  <div class="grip"><span id="sheetTitle"></span><button id="sheetClose" aria-label="關閉">×</button></div>
+  <div id="sheetBody">
+
+  <div class="panel" id="pLayers" data-t="圖層">
+    <label class="row"><span>底圖</span>
+      <select id="base">
+        <option value="topo">OpenTopoMap 地形圖（河川清楚）</option>
+        <option value="sat">Esri 衛星影像</option>
+        <option value="osm">OpenStreetMap</option>
+        <option value="emap">國土測繪 臺灣通用電子地圖</option>
+        <option value="none">無底圖（只看地形）</option>
+      </select></label>
+    <label class="row"><input type="checkbox" id="t3d" checked><span>立體地形</span></label>
+    <label class="row"><span>垂直誇張</span><input type="range" id="exag" min="1" max="3" step="0.1" value="1.5"><b id="exagV">1.5×</b></label>
+    <label class="row"><input type="checkbox" id="tShade" checked><span>山體陰影</span></label>
+    <label class="row"><input type="checkbox" id="tContour" checked><span>等高線（依縮放 10–200 m）</span></label>
+    <label class="row"><input type="checkbox" id="tHydro"><span>河川水系加強（Esri Hydro）</span></label>
+    <div class="btns"><button id="b2d">俯視（對盤用）</button><button id="b3d">傾斜 60°</button><button id="bLoc">我的位置</button></div>
+    <p class="note">地形：AWS Terrain Tiles（含 SRTM／GMTED 等，約 30 m）。內政部 20 m DTM 下一版改成自有圖磚。</p>
+  </div>
+
+  <div class="panel" id="pLuopan" data-t="綜合羅盤">
+    <div class="btns">
+      <button id="bOverlay">羅盤疊在地圖</button>
+      <button id="bCompass">手機羅盤（實地）</button>
+    </div>
+    <label class="row"><span>北向</span>
+      <select id="north"><option value="mag">磁北（羅盤本色，正針）</option><option value="true">真北</option></select></label>
+    <label class="row"><span>磁偏角</span><input type="number" id="decl" step="0.1" value="-4.7"><b>°（西偏為負）</b></label>
+    <label class="row"><span>透明度</span><input type="range" id="lpOp" min="0.3" max="1" step="0.05" value="0.85"></label>
+    <div id="ringToggles" class="chips"></div>
+    <p class="note">穿山、透地、分金中的丙庚丁辛格以綠色標出；分金戊己（龜甲空亡）灰、甲乙壬癸（孤虛）淡。二十八宿圈為地支配宿的近似位置；實際星位看外圈星點。</p>
+  </div>
+
+  <div class="panel" id="pSky" data-t="天星與日晷">
+    <label class="row"><span>時間</span><input type="datetime-local" id="when"><button id="bNow" class="small">現在</button></label>
+    <label class="row"><span>時間軸</span><input type="range" id="tShift" min="-720" max="720" step="5" value="0"><b id="tShiftV">±0</b></label>
+    <label class="row"><input type="checkbox" id="tSky" checked><span>在盤外圈標天星（實際方位）</span></label>
+    <label class="row"><input type="checkbox" id="tBelow"><span>連地平線下的星也標（空心）</span></label>
+    <div id="sunBox" class="card"></div>
+    <div class="btns"><button id="bSunCal">日影校正手機方位</button></div>
+    <p class="note">校正：把手機上緣對準竿影（影子方向），按下按鈕，之後手機羅盤會加上這個差值。</p>
+    <div id="starList"></div>
+  </div>
+
+  <div class="panel" id="pAim" data-t="定向（坐山、朝山、水口）">
+    <p class="note">畫面中心＝立極點（穴）。選一種，再點地圖上的位置。</p>
+    <div class="btns seg" id="aimMode">
+      <button data-m="xiang" class="on">朝山／向</button><button data-m="shui">水口</button><button data-m="zuo">坐山（來龍）</button>
+    </div>
+    <div id="aimOut"></div>
+    <div class="btns"><button id="bAimClear">清除</button></div>
+  </div>
+
+  <div class="panel" id="pSites" data-t="候選穴位（只存在這支手機）">
+    <p class="note">從檔案匯入「兩路交會候選_全部.csv」或私人 KML。資料只存在本機瀏覽器，不會上傳。</p>
+    <label class="filebtn">匯入 CSV / KML<input type="file" id="fSites" accept=".csv,.kml,text/csv,application/vnd.google-earth.kml+xml"></label>
+    <div class="btns"><button id="bSitesClear">清除匯入資料</button></div>
+    <input type="search" id="qSites" placeholder="搜尋鄉鎮或名次">
+    <div id="siteList"></div>
+  </div>
+
+  </div>
+</section>
+
+<!-- 全螢幕手機羅盤 -->
+<section id="compassView" class="hidden">
+  <div id="cHead"></div>
+  <svg id="lpComp" viewBox="-70 -70 1140 1140"><g id="lpCompRot"></g><g id="lpCompSky"></g><path id="lubber" d="M500,-60 L486,-30 L514,-30Z"/></svg>
+  <div id="cRead"></div>
+  <div class="btns"><button id="bPerm">開啟方位感測</button><button id="bHold">鎖定讀數</button><button id="bCompClose">回地圖</button></div>
+</section>
+
+<div id="toast"></div>
+
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/maplibre-contour.min.js"></script>
+<script src="luopan.js"></script>
+<script src="astro.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
