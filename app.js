@@ -87,6 +87,7 @@ const ICONS = {
   arrow: [26, 18, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineJoin = 'round'; c.beginPath(); c.moveTo(7, 3); c.lineTo(19, 9); c.lineTo(7, 15); c.stroke(); c.strokeStyle = '#1458c8'; c.lineWidth = 2.6; c.stroke(); }],
   'i-xue': [30, 30, (c) => { ring(c, 15, 15, 12, '#fff', 4); ring(c, 15, 15, 12, '#d8a520', 2.5); dot(c, 15, 15, 6.5, '#f5c242', '#5a3b00'); }],
   'i-kou': [34, 24, (c) => { for (const [x0, x1] of [[2, 14], [32, 20]]) { c.beginPath(); c.moveTo(x0, 21); c.lineTo(x1, 21); c.lineTo(x1, 3); c.closePath(); c.fillStyle = '#123f86'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); } }],
+  'i-chu': [30, 22, (c) => { for (const [x0, x1] of [[2, 11], [28, 19]]) { c.beginPath(); c.moveTo(x0, 20); c.lineTo(x1, 20); c.lineTo(x1, 6); c.closePath(); c.fillStyle = '#5b8fd6'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); } c.beginPath(); c.moveTo(15, 3); c.lineTo(15, 17); c.strokeStyle = '#123f86'; c.lineWidth = 2.5; c.stroke(); c.beginPath(); c.moveTo(11, 13); c.lineTo(15, 18); c.lineTo(19, 13); c.stroke(); }],
   'i-turn': [14, 14, (c) => dot(c, 7, 7, 4.5, '#2f8cff', '#fff')],
   'i-xia': [22, 26, (c) => { c.beginPath(); c.moveTo(3, 3); c.lineTo(19, 3); c.lineTo(12.5, 13); c.lineTo(19, 23); c.lineTo(3, 23); c.lineTo(9.5, 13); c.closePath(); c.fillStyle = '#c0392b'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); }],
   'i-die': [16, 14, (c) => tri(c, 8, 2, 13, 11, '#e8735f')],
@@ -352,7 +353,7 @@ function roleOf(name, kind, gt) {
     if (kind === 'water' || WATER_RE.test(n)) return 'water';
     return 'dragon';
   }
-  const map = [[/^穴/, 'xue'], [/水口/, 'kou'], [/水轉/, 'turn'], [/過峽/, 'xia'], [/跌斷|起伏/, 'die'], [/分龍/, 'fork'], [/入首/, 'shou'], [/父母/, 'fumu'], [/少祖/, 'shaozu'], [/太祖/, 'taizu'], [/入幹/, 'gan']];
+  const map = [[/^穴/, 'xue'], [/出山口/, 'chu'], [/水口/, 'kou'], [/水轉/, 'turn'], [/過峽/, 'xia'], [/跌斷|起伏/, 'die'], [/分龍/, 'fork'], [/入首/, 'shou'], [/父母/, 'fumu'], [/少祖/, 'shaozu'], [/太祖/, 'taizu'], [/入幹/, 'gan']];
   for (const [re, r] of map) if (re.test(n)) return r;
   return kind === 'water' ? 'turn' : 'die';
 }
@@ -416,7 +417,7 @@ function parseGeoJSON(txt) {
     if (!f || !f.geometry) continue;
     const p = f.properties || {}, name = p.name || p.label || p['名稱'] || '';
     const isSite = f.geometry.type === 'Point' && (p.kind === 'site' || (!p.kind && !WATER_RE.test(name) && !MTN_RE.test(name) && name !== '穴'));
-    if (isSite) { const [lon, lat] = f.geometry.coordinates; const k = siteKeyOf(name, p); sites.push({ ...p, name: (k ? '#' + k + ' ' : '') + (p['鄉鎮'] || name), '名次': k, lat, lon }); }
+    if (isSite) { const [lon, lat] = f.geometry.coordinates; const k = siteKeyOf(name, p); const nm = String(p['鄉鎮'] || name).replace(/^\s*#?\d+\.\s*/, ''); sites.push({ ...p, name: (k ? '#' + k + ' ' : '') + nm, '名次': k, lat, lon }); }
     else feats.push(normFeature(f.geometry, name, p));
   }
   return { sites, feats };
