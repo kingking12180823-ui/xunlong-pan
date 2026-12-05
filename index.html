@@ -89,7 +89,7 @@
       <button data-m="xiang" class="on">朝山／向</button><button data-m="shui">水口</button><button data-m="zuo">坐山（來龍）</button>
     </div>
     <div id="aimOut"></div>
-    <div class="btns"><button id="bAimClear">清除</button></div>
+    <div class="btns"><button id="bAimClear">清除</button><button id="bNav">導航到穴</button><button id="bLook">反瞻</button></div>
   </div>
 
   <div class="panel" id="pSites" data-t="候選穴位（只存在這支手機）">
@@ -112,6 +112,30 @@
   <div class="btns"><button id="bPerm">開啟方位感測</button><button id="bHold">鎖定讀數</button><button id="bCompClose">回地圖</button></div>
 </section>
 
+<!-- 踏勘：導航卡 -->
+<section id="navCard" class="hidden">
+  <div class="navRow">
+    <svg id="navArrow" viewBox="-50 -50 100 100"><circle r="46" class="na-ring"/><path id="navPtr" d="M0,-40 L16,10 L0,2 L-16,10Z"/></svg>
+    <div class="navTxt"><div id="navStage"></div><div id="navDist"></div><div id="navSub"></div></div>
+  </div>
+  <div class="btns"><button id="nvFollow" class="on">跟隨我</button><button id="nvOff">下載離線地圖</button><button id="nvLook">反瞻</button><button id="nvEnd">結束</button></div>
+</section>
+
+<!-- 踏勘：反瞻 -->
+<section id="lookView" class="hidden">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="ar"></canvas>
+  <div id="lkHead"></div>
+  <div id="lkBar">
+    <div class="btns">
+      <button id="lkCam">開相機</button><button id="lkSky" class="on">天星</button><button id="lkList">列表</button><button id="lkGuide">星斗引導</button><button id="lkClose">關閉</button>
+    </div>
+    <label class="row"><span>時刻</span><input type="datetime-local" id="lkWhen"><button id="lkNow" class="small">現在</button></label>
+    <label class="row"><span>視角</span><input type="range" id="lkFov" min="35" max="90" value="60"><b id="lkFovV">60°</b></label>
+  </div>
+  <div id="lkTable" class="hidden"></div>
+</section>
+
 <div id="toast"></div>
 
 <script src="lib/maplibre-gl.js"></script>
@@ -119,5 +143,6 @@
 <script src="luopan.js"></script>
 <script src="astro.js"></script>
 <script src="app.js"></script>
+<script src="field.js"></script>
 </body>
 </html>

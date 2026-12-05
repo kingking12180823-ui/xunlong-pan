@@ -80,3 +80,20 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .maplibregl-popup-content{background:var(--lac);color:var(--txt);border:1px solid var(--gold)}
 .maplibregl-popup-tip{border-top-color:var(--gold)!important}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+
+/* 踏勘 */
+#navCard{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:8;background:#1b1410ee;border:2px solid var(--gold);border-radius:14px;padding:8px 10px}
+.navRow{display:flex;gap:10px;align-items:center}
+#navArrow{width:92px;height:92px;flex:none}
+.na-ring{fill:#2a1d16;stroke:var(--gold);stroke-width:3}
+#navPtr{fill:var(--cin);stroke:#fff;stroke-width:2;transition:transform .2s}
+#navStage{color:var(--gold);font-weight:700}
+#navDist{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+#navSub{font-size:13px;color:var(--mut);white-space:pre-line}
+#lookView{position:fixed;inset:0;z-index:25;background:#0d0a08;overflow:hidden}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ar{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#lkHead{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 8px);text-align:center;font-size:20px;font-weight:800;color:var(--gold);text-shadow:0 1px 4px #000;pointer-events:none}
+#lkBar{position:absolute;left:0;right:0;bottom:0;padding:6px 10px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(#0000,#000c 30%)}
+#lkTable{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 44px);max-height:52vh;overflow:auto;background:#1b1410f2;border:1px solid var(--gold);border-radius:10px;padding:6px}
+#navCard .btns{margin:6px 0 0;gap:6px;flex-wrap:nowrap}#navCard .btns button{flex:1 1 0;min-height:38px;padding:0 4px;font-size:14px}#navArrow{width:76px;height:76px}#navDist{font-size:26px}#navStage{font-size:14px;line-height:1.3}

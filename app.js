@@ -61,6 +61,8 @@ layers.push(
   { id: 'sel-sand', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'side'], 'left', '#13a05a', 'right', '#8e5bd6', '#8a7a1e'], 'line-width': ['max', 2, ['-', 5, ['coalesce', ['to-number', ['get', 'layer']], 1]]], 'line-dasharray': [2.2, 1.4] } },
   { id: 'sel-dragon-case', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff8e8', 'line-width': ['match', ['get', 'seg'], 'near', 14, 'mid', 9.5, 6], 'line-opacity': 0.9 } },
   { id: 'sel-dragon', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#b0702a', ['match', ['get', 'level'], '幹龍', '#7a1208', '大枝龍', '#c0392b', '小枝龍', '#e8735f', '#c0392b']], 'line-width': ['match', ['get', 'seg'], 'near', 10, 'mid', 6, 3] } },
+  { id: 'sel-walk-case', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 7 } },
+  { id: 'sel-walk', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 4, 'line-dasharray': [0.6, 1.6] } },
   { id: 'sel-pts', type: 'symbol', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'icon-image': ['concat', 'i-', ['get', 'r']], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['match', ['get', 'r'], 'xue', 9, 'kou', 8, 'xia', 7, 1] } },
   { id: 'aim-line', type: 'line', source: 'aims', paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [2, 1] } },
   { id: 'site-pt', type: 'circle', source: 'sites', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 10, 5, 13, 9], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#b8322a'], 'circle-stroke-color': '#ffe7a8' } },
@@ -88,6 +90,7 @@ const ICONS = {
   'i-xue': [30, 30, (c) => { ring(c, 15, 15, 12, '#fff', 4); ring(c, 15, 15, 12, '#d8a520', 2.5); dot(c, 15, 15, 6.5, '#f5c242', '#5a3b00'); }],
   'i-kou': [34, 24, (c) => { for (const [x0, x1] of [[2, 14], [32, 20]]) { c.beginPath(); c.moveTo(x0, 21); c.lineTo(x1, 21); c.lineTo(x1, 3); c.closePath(); c.fillStyle = '#123f86'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); } }],
   'i-chu': [30, 22, (c) => { for (const [x0, x1] of [[2, 11], [28, 19]]) { c.beginPath(); c.moveTo(x0, 20); c.lineTo(x1, 20); c.lineTo(x1, 6); c.closePath(); c.fillStyle = '#5b8fd6'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); } c.beginPath(); c.moveTo(15, 3); c.lineTo(15, 17); c.strokeStyle = '#123f86'; c.lineWidth = 2.5; c.stroke(); c.beginPath(); c.moveTo(11, 13); c.lineTo(15, 18); c.lineTo(19, 13); c.stroke(); }],
+  'i-park': [22, 22, (c) => { c.fillStyle = '#1d5fd1'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.roundRect(2, 2, 18, 18, 4); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('P', 11, 12); }],
   'i-turn': [14, 14, (c) => dot(c, 7, 7, 4.5, '#2f8cff', '#fff')],
   'i-xia': [22, 26, (c) => { c.beginPath(); c.moveTo(3, 3); c.lineTo(19, 3); c.lineTo(12.5, 13); c.lineTo(19, 23); c.lineTo(3, 23); c.lineTo(9.5, 13); c.closePath(); c.fillStyle = '#c0392b'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); }],
   'i-die': [16, 14, (c) => tri(c, 8, 2, 13, 11, '#e8735f')],
@@ -108,14 +111,14 @@ map.on('styleimagemissing', (e) => {
   map.addImage(e.id, c.getImageData(0, 0, w * k, h * k), { pixelRatio: k });
 });
 // 點了才顯示文字
-const ROLE_NAME = { dragon: '來龍', water: '水龍', fast: '急流段', slow: '緩流段', wrap: '環抱水（平洋）', sand: '護砂' };
+const ROLE_NAME = { walk: '步行路線', dragon: '來龍', water: '水龍', fast: '急流段', slow: '緩流段', wrap: '環抱水（平洋）', sand: '護砂' };
 const SEG_NAME = { near: '父母→入首（近穴）', mid: '少祖→父母', far: '太祖→少祖' };
-const SHOW_KEYS = { z: '海拔 m', km: '距穴 km', level: '幹枝', order: '分級', range: '山脈', cat: '類別', grad_pct: '坡降 %', n_turn: '水轉數', n_fast: '急流段數', n_slow: '緩流段數', valley_m: '谷寬 m', wrap: '包角 °', side: '側', layer: '層', dist_m: '離穴 m', crest_z: '脊頂 m' };
+const SHOW_KEYS = { z: '海拔 m', km: '距穴 km', level: '幹枝', order: '分級', range: '山脈', cat: '類別', grad_pct: '坡降 %', n_turn: '水轉數', n_fast: '急流段數', n_slow: '緩流段數', valley_m: '谷寬 m', wrap: '包角 °', side: '側', layer: '層', dist_m: '離穴 m', crest_z: '脊頂 m', road: '道路', drive_note: '開車', walk_m: '步行 m', climb_m: '爬升 m', note: '備註' };
 map.on('click', (e) => {
   if (curPanel === 'pAim') return;
   if (map.queryRenderedFeatures(e.point, { layers: ['site-pt'] }).length) return;
   const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-  const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
+  const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'sel-walk', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
   if (!f) return;
   const p = f.properties, sel = String(p.site) === S.selSite;
   if (!sel && f.layer.id.startsWith('ov-')) { const i = S.sites.findIndex((s) => String(s['名次']) === String(p.site)); if (i >= 0) { goSite(i); return; } }
@@ -137,7 +140,7 @@ $('#exag').oninput = (e) => { $('#exagV').textContent = e.target.value + '×'; i
 $('#tShade').onchange = (e) => vis('shade', e.target.checked);
 $('#tContour').onchange = (e) => { vis('ct-line', e.target.checked); vis('ct-lbl', e.target.checked); };
 $('#tHydro').onchange = (e) => vis('hydro', e.target.checked);
-const DR_LAYERS = ['ov-dragon', 'ov-water', 'sel-slow', 'sel-water-case', 'sel-dragon-case', 'sel-water', 'sel-fast', 'sel-wrap', 'sel-arrow', 'sel-sand', 'sel-dragon', 'sel-pts'];
+const DR_LAYERS = ['ov-dragon', 'ov-water', 'sel-slow', 'sel-water-case', 'sel-dragon-case', 'sel-water', 'sel-fast', 'sel-wrap', 'sel-arrow', 'sel-sand', 'sel-dragon', 'sel-pts', 'sel-walk-case', 'sel-walk'];
 $('#tDragon').onchange = (e) => { for (const id of DR_LAYERS) vis(id, e.target.checked); };
 $('#b2d').onclick = () => map.easeTo({ pitch: 0 });
 $('#b3d').onclick = () => map.easeTo({ pitch: 60 });
@@ -325,7 +328,7 @@ function parseCSV(txt) {
   const h = rows.shift() || [], idx = (n) => h.findIndex((x) => x.trim() === n);
   const iLat = idx('緯度'), iLon = idx('經度');
   if (iLat < 0 || iLon < 0) throw new Error('CSV 需要「緯度」「經度」欄');
-  const pick = ['名次', 'site', '類別', '幹枝', '分數', '鄉鎮', '海拔', '推估坐向', '太祖', '山脈', '少祖m', '父母m', '過峽深m', '起伏次數', '砂層左', '砂層右', '龍長km', '水口km', '水龍轉數', '可達性'].map((n) => [n, idx(n)]).filter(([, i]) => i >= 0);
+  const pick = ['名次', 'site', '類別', '幹枝', '分數', '鄉鎮', '海拔', '推估坐向', '面向°', '太祖', '山脈', '少祖m', '父母m', '過峽深m', '起伏次數', '砂層左', '砂層右', '龍長km', '水口km', '水龍轉數', '可達性'].map((n) => [n, idx(n)]).filter(([, i]) => i >= 0);
   return rows.filter((r) => r.length > iLon && r[iLat]).map((r) => {
     const o = { lat: +r[iLat], lon: +r[iLon] }; for (const [n, i] of pick) o[n] = r[i]; if (!o['名次'] && o.site) o['名次'] = o.site; o.name = (o['名次'] ? '#' + o['名次'] + ' ' : '') + (o['鄉鎮'] || ''); return o;
   }).filter((o) => isFinite(o.lat) && isFinite(o.lon));
@@ -348,6 +351,8 @@ function siteKeyOf(name, props) {
 function roleOf(name, kind, gt) {
   const n = String(name || '');
   if (kind === 'sand' || /青龍|白虎|案山|朝山|砂/.test(n)) return 'sand';
+  if (kind === 'sight') return 'sight';
+  if (kind === 'access' || /下車點|步行路線|停車/.test(n)) return gt === 'Point' ? 'park' : 'walk';
   if (gt !== 'Point') {
     if (/急流/.test(n)) return 'fast'; if (/緩流/.test(n)) return 'slow'; if (/環抱/.test(n)) return 'wrap';
     if (kind === 'water' || WATER_RE.test(n)) return 'water';
@@ -360,7 +365,7 @@ function roleOf(name, kind, gt) {
 function normFeature(geom, name, props) {
   props = props || {};
   const txt = [name, props.kind, props.type, props['類別'], props.role, props.name].filter(Boolean).join(' ');
-  const kind = ['water', 'mtn', 'sand'].includes(props.kind) ? props.kind : kindOf(txt);
+  const kind = ['water', 'mtn', 'sand', 'access', 'sight'].includes(props.kind) ? props.kind : /下車點|步行路線/.test(txt) ? 'access' : kindOf(txt);
   const label = String(name || props.name || props.label || '');
   return { type: 'Feature', geometry: geom, properties: { ...props, kind, site: siteKeyOf(name, props), label, r: roleOf(label, kind, geom.type) } };
 }
@@ -440,13 +445,14 @@ $('#fSites').onchange = async (e) => {
     if (r.feats.length) {
       const keyOf = (f) => f.properties.site + '|' + f.properties.label + '|' + (f.properties.seg || '') + '|' + (f.properties.layer || '') + '|' + JSON.stringify(f.geometry.coordinates[0]);
       // 新檔涵蓋的穴位（分「龍脈水龍」與「護砂」兩組）以新資料取代舊資料，避免新舊版本混在一起
-      const grp = (f) => String(f.properties.site) + '|' + (f.properties.kind === 'sand' ? 'sand' : 'line');
+      const grp = (f) => String(f.properties.site) + '|' + (['sand', 'access', 'sight'].includes(f.properties.kind) ? f.properties.kind : 'line');
       const fresh = new Set(r.feats.map(grp));
       const m = new Map(S.dragons.filter((f) => !fresh.has(grp(f))).map((f) => [keyOf(f), f])); for (const f of r.feats) m.set(keyOf(f), f);
       S.dragons = segmentDragons([...m.values()]); toast('儲存中…'); await idb.set('dragons', S.dragons);
       const nW = r.feats.filter((f) => f.properties.kind === 'water').length, nM = r.feats.filter((f) => f.properties.kind === 'mtn').length;
       const nS = r.feats.filter((f) => f.properties.kind === 'sand').length;
-      msg.push([nM && `山龍 ${nM}`, nW && `水龍 ${nW}`, nS && `護砂 ${nS}`].filter(Boolean).join('、') + ' 筆');
+      const nA = r.feats.filter((f) => f.properties.kind === 'access').length, nT = r.feats.filter((f) => f.properties.kind === 'sight').length;
+      msg.push([nM && `山龍 ${nM}`, nW && `水龍 ${nW}`, nS && `護砂 ${nS}`, nA && `踏勘路線 ${nA}`, nT && `反瞻目標 ${nT}`].filter(Boolean).join('、') + ' 筆');
     }
     drawSites(); drawDragons(); renderSiteList(); toast(msg.length ? '已匯入 ' + msg.join('，') : '檔案裡沒有可用的資料');
   } catch (err) { toast('匯入失敗：' + err.message); }
@@ -456,11 +462,11 @@ function drawDragons() {
   map.getSource('dragons')?.setData({ type: 'FeatureCollection', features: S.dragons });
   $('#dragonInfo').textContent = S.dragons.length ? `已載入龍脈 ${S.dragons.length} 筆（山龍 ${S.dragons.filter((f) => f.properties.kind === 'mtn').length}、水龍 ${S.dragons.filter((f) => f.properties.kind === 'water').length}、護砂 ${S.dragons.filter((f) => f.properties.kind === 'sand').length}）` : '尚無龍脈線。匯入含「來龍」「水路」線的 KML 或 GeoJSON 即可。';
 }
-const SEL = { 'sel-slow': ['slow'], 'sel-water-case': ['water'], 'sel-dragon-case': ['dragon'], 'sel-water': ['water'], 'sel-fast': ['fast'], 'sel-wrap': ['wrap'], 'sel-arrow': ['water', 'wrap'], 'sel-sand': ['sand'], 'sel-dragon': ['dragon'] };
+const SEL = { 'sel-walk-case': ['walk'], 'sel-walk': ['walk'], 'sel-slow': ['slow'], 'sel-water-case': ['water'], 'sel-dragon-case': ['dragon'], 'sel-water': ['water'], 'sel-fast': ['fast'], 'sel-wrap': ['wrap'], 'sel-arrow': ['water', 'wrap'], 'sel-sand': ['sand'], 'sel-dragon': ['dragon'] };
 function highlightSite(key) {
   const k = ['==', ['to-string', ['get', 'site']], key || '__none__'];
   for (const [id, roles] of Object.entries(SEL)) map.setFilter(id, ['all', k, ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'r'], ['literal', roles]]]);
-  map.setFilter('sel-pts', ['all', k, ['==', ['geometry-type'], 'Point']]);
+  map.setFilter('sel-pts', ['all', k, ['==', ['geometry-type'], 'Point'], ['!=', ['get', 'r'], 'sight']]);
   S.selSite = key || '';
 }
 idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d.length && !d[0].properties.r ? segmentDragons(d.map((f) => normFeature(f.geometry, f.properties.label, f.properties))) : d; if (S.mapReady) drawDragons(); else S.pendingDragons = true; } });
@@ -504,9 +510,12 @@ function goSite(i) {
 map.on('click', 'site-pt', (e) => {
   if (curPanel === 'pAim') return;
   const s = S.sites[e.features[0].properties.i];
-  const html = `<b>${esc(s.name)}</b><br>${['分數', '海拔', '少祖m', '龍長km', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<br><button class="small" id="popGo">設為穴點、開始定向</button>`;
+  const html = `<b>${esc(s.name)}</b><br>${['分數', '海拔', '少祖m', '龍長km', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<div class="btns"><button class="small" id="popGo">定向</button><button class="small" id="popNav">導航到穴</button><button class="small" id="popLook">反瞻</button></div>`;
   const pop = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat([s.lon, s.lat]).setHTML(html).addTo(map);
-  pop.getElement().querySelector('#popGo').onclick = () => { pop.remove(); goSite(e.features[0].properties.i); openPanel('pAim'); };
+  const si = e.features[0].properties.i;
+  pop.getElement().querySelector('#popGo').onclick = () => { pop.remove(); goSite(si); openPanel('pAim'); };
+  pop.getElement().querySelector('#popNav').onclick = () => { pop.remove(); goSite(si); window.Field?.nav(); };
+  pop.getElement().querySelector('#popLook').onclick = () => { pop.remove(); goSite(si); window.Field?.look(); };
 });
 
 // ---------- 手機羅盤 ----------
@@ -556,6 +565,7 @@ function updateTop() {
 function updateAll() { drawSky(); updateOverlay(); updateTop(); renderAim(); if (curPanel === 'pSky') renderSky(); renderCompass(); }
 
 drawDials(); renderSiteList(); renderAim();
+window.XL = { map, S, dist, bearing, esc, toast, norm, declUsed, now, goSite, closePanel, store };
 setInterval(() => { if (!S.fixedTime) { drawSky(); if (curPanel === 'pSky') renderSky(); } }, 60000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
