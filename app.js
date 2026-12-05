@@ -49,8 +49,8 @@ layers.push(
   { id: 'ct-line', type: 'line', source: 'contours', 'source-layer': 'contours', paint: { 'line-color': '#6b3a12', 'line-opacity': ['match', ['get', 'level'], 1, 0.85, 0.45], 'line-width': ['match', ['get', 'level'], 1, 1.4, 0.6] } },
   { id: 'ct-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', filter: ['>', ['get', 'level'], 0], layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], ''], 'text-size': 11, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#5a2e0c', 'text-halo-color': '#f3e6c4', 'text-halo-width': 1.4 } },
   // ── 龍脈總覽（全部穴位，細線）──
-  { id: 'ov-dragon', type: 'line', source: 'dragons', filter: ['==', ['get', 'r'], 'dragon'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#b0702a', ['match', ['get', 'level'], '幹龍', '#7a1208', '大枝龍', '#c0392b', '小枝龍', '#e8735f', '#c0392b']], 'line-width': 1.4, 'line-opacity': 0.55 } },
-  { id: 'ov-water', type: 'line', source: 'dragons', filter: ['any', ['==', ['get', 'r'], 'water'], ['==', ['get', 'r'], 'wrap']], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#1f6fd1'], 'line-width': 1.4, 'line-opacity': 0.55 } },
+  { id: 'ov-dragon', type: 'line', source: 'dragons', minzoom: 10, filter: ['==', ['get', 'r'], 'dragon'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#b0702a', ['match', ['get', 'level'], '幹龍', '#7a1208', '大枝龍', '#c0392b', '小枝龍', '#e8735f', '#c0392b']], 'line-width': 1.4, 'line-opacity': 0.55 } },
+  { id: 'ov-water', type: 'line', source: 'dragons', minzoom: 10, filter: ['any', ['==', ['get', 'r'], 'water'], ['==', ['get', 'r'], 'wrap']], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#1f6fd1'], 'line-width': 1.4, 'line-opacity': 0.55 } },
   // ── 選定穴位的細部 ──
   { id: 'sel-slow', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7cc4ff', 'line-width': 9, 'line-opacity': 0.55 } },
   { id: 'sel-water-case', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6.5, 'line-opacity': 0.9 } },
@@ -63,8 +63,8 @@ layers.push(
   { id: 'sel-dragon', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#b0702a', ['match', ['get', 'level'], '幹龍', '#7a1208', '大枝龍', '#c0392b', '小枝龍', '#e8735f', '#c0392b']], 'line-width': ['match', ['get', 'seg'], 'near', 10, 'mid', 6, 3] } },
   { id: 'sel-pts', type: 'symbol', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'icon-image': ['concat', 'i-', ['get', 'r']], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['match', ['get', 'r'], 'xue', 9, 'kou', 8, 'xia', 7, 1] } },
   { id: 'aim-line', type: 'line', source: 'aims', paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [2, 1] } },
-  { id: 'site-pt', type: 'circle', source: 'sites', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 13, 9], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#b8322a'], 'circle-stroke-color': '#ffe7a8', 'circle-stroke-width': 2 } },
-  { id: 'site-lbl', type: 'symbol', source: 'sites', minzoom: 9, layout: { 'text-field': ['get', 'short'], 'text-size': 13, 'text-offset': [0, 1.3], 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } },
+  { id: 'site-pt', type: 'circle', source: 'sites', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 10, 5, 13, 9], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#b8322a'], 'circle-stroke-color': '#ffe7a8' } },
+  { id: 'site-lbl', type: 'symbol', source: 'sites', minzoom: 11, layout: { 'text-field': ['get', 'short'], 'text-size': 13, 'text-offset': [0, 1.3], 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } },
 );
 
 const view = store.get('view', { center: [121.0, 23.75], zoom: 7.2, pitch: 50, bearing: 0 });
@@ -125,7 +125,7 @@ map.on('click', (e) => {
 
 map.on('load', () => {
   const b = store.get('base', 'topo'); $('#base').value = b; setBase(b);
-  drawSites(); drawDragons(); updateAll();
+  S.mapReady = true; drawSites(); drawDragons(); updateAll();
 });
 map.on('move', () => { updateOverlay(); updateTop(); });
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }); });
@@ -334,7 +334,7 @@ const idb = {
   db: null,
   open() { return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('xunlong', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
   async get(k) { try { const db = await this.open(); return await new Promise((ok) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); } catch { return undefined; } },
-  async set(k, v) { try { const db = await this.open(); db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch {} },
+  async set(k, v) { try { const db = await this.open(); await new Promise((ok) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = ok; tx.onerror = tx.onabort = ok; }); } catch {} },
 };
 S.dragons = [];
 const WATER_RE = /水|河|溪|川|water|river|stream|outlet/i, MTN_RE = /山|龍|祖|脈|峽|入首|父母|ridge|mountain|dragon|peak/i;
@@ -438,8 +438,11 @@ $('#fSites').onchange = async (e) => {
     }
     if (r.feats.length) {
       const keyOf = (f) => f.properties.site + '|' + f.properties.label + '|' + (f.properties.seg || '') + '|' + (f.properties.layer || '') + '|' + JSON.stringify(f.geometry.coordinates[0]);
-      const m = new Map(S.dragons.map((f) => [keyOf(f), f])); for (const f of r.feats) m.set(keyOf(f), f);
-      S.dragons = segmentDragons([...m.values()]); idb.set('dragons', S.dragons);
+      // 新檔涵蓋的穴位（分「龍脈水龍」與「護砂」兩組）以新資料取代舊資料，避免新舊版本混在一起
+      const grp = (f) => String(f.properties.site) + '|' + (f.properties.kind === 'sand' ? 'sand' : 'line');
+      const fresh = new Set(r.feats.map(grp));
+      const m = new Map(S.dragons.filter((f) => !fresh.has(grp(f))).map((f) => [keyOf(f), f])); for (const f of r.feats) m.set(keyOf(f), f);
+      S.dragons = segmentDragons([...m.values()]); toast('儲存中…'); await idb.set('dragons', S.dragons);
       const nW = r.feats.filter((f) => f.properties.kind === 'water').length, nM = r.feats.filter((f) => f.properties.kind === 'mtn').length;
       const nS = r.feats.filter((f) => f.properties.kind === 'sand').length;
       msg.push([nM && `山龍 ${nM}`, nW && `水龍 ${nW}`, nS && `護砂 ${nS}`].filter(Boolean).join('、') + ' 筆');
@@ -459,7 +462,7 @@ function highlightSite(key) {
   map.setFilter('sel-pts', ['all', k, ['==', ['geometry-type'], 'Point']]);
   S.selSite = key || '';
 }
-idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d.length && !d[0].properties.r ? segmentDragons(d.map((f) => normFeature(f.geometry, f.properties.label, f.properties))) : d; if (map.loaded()) drawDragons(); else map.once('load', drawDragons); } });
+idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d.length && !d[0].properties.r ? segmentDragons(d.map((f) => normFeature(f.geometry, f.properties.label, f.properties))) : d; if (S.mapReady) drawDragons(); else S.pendingDragons = true; } });
 $('#bSitesClear').onclick = () => { S.sites = []; store.set('sites', []); S.dragons = []; idb.set('dragons', []); drawSites(); drawDragons(); renderSiteList(); highlightSite(''); };
 $('#qSites').oninput = renderSiteList;
 function drawSites() {
@@ -488,8 +491,12 @@ function goSite(i) {
   if (sk) { const [lon, lat] = sk.geometry.coordinates; S.aims.shui = { lat, lon, az: bearing(S.origin, { lat, lon }), d: dist(S.origin, { lat, lon }) }; }
   if (mine.length) {
     const b = new maplibregl.LngLatBounds([s.lon, s.lat], [s.lon, s.lat]);
-    for (const f of mine) (f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach((c) => b.extend(c));
-    map.fitBounds(b, { padding: 60, pitch: S.overlay ? 0 : 50, maxZoom: 15 });
+    // 只框穴場附近（不含太祖、入幹龍、遠段來龍），且最多約 4 km
+    for (const f of mine) {
+      if (['taizu', 'gan', 'fork'].includes(f.properties.r) || f.properties.seg === 'far') continue;
+      (f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach((c) => { if (dist(S.origin, { lat: c[1], lon: c[0] }) < 4000) b.extend(c); });
+    }
+    map.fitBounds(b, { padding: 50, pitch: S.overlay ? 0 : 50, maxZoom: 15.5 });
   } else map.flyTo({ center: [s.lon, s.lat], zoom: 15, pitch: S.overlay ? 0 : 55 });
   toast('已設為穴點：' + s.name); updateAll();
 }
