@@ -67,7 +67,7 @@ layers.push(
   { id: 'sel-offroad', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#e0251b', 'line-width': 5, 'line-dasharray': [1.4, 1] } },
   { id: 'sel-pts', type: 'symbol', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'icon-image': ['concat', 'i-', ['get', 'r']], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['match', ['get', 'r'], 'xue', 9, 'kou', 8, 'xia', 7, 1] } },
   { id: 'aim-line', type: 'line', source: 'aims', paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [2, 1] } },
-  { id: 'site-pt', type: 'circle', source: 'sites', filter: ['!=', ['get', 'obs'], true], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 10, 5, 13, 9], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#b8322a'], 'circle-stroke-color': '#ffe7a8' } },
+  { id: 'site-pt', type: 'circle', source: 'sites', filter: ['!=', ['get', 'obs'], true], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 10, 5, 13, 9], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', ['==', ['get', 'cat'], '水口'], '#1d5fd1', '#b8322a'], 'circle-stroke-color': '#ffe7a8' } },
   { id: 'site-obs', type: 'symbol', source: 'sites', filter: ['==', ['get', 'obs'], true], layout: { 'icon-image': 'i-obs', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 13, 1] } },
   { id: 'site-lbl', type: 'symbol', source: 'sites', minzoom: 11, layout: { 'text-field': ['get', 'short'], 'text-size': 13, 'text-offset': [0, 1.3], 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } },
 );
@@ -119,7 +119,7 @@ const ROLE_NAME = { road: '有路段', offroad: '無路越野段', walk: '步行
 const SEG_NAME = { near: '父母→入首（近穴）', mid: '少祖→父母', far: '太祖→少祖' };
 const SHOW_KEYS = { z: '海拔 m', km: '距穴 km', level: '幹枝', order: '分級', range: '山脈', cat: '類別', grad_pct: '坡降 %', n_turn: '水轉數', n_fast: '急流段數', n_slow: '緩流段數', valley_m: '谷寬 m', wrap: '包角 °', side: '側', layer: '層', dist_m: '離穴 m', crest_z: '脊頂 m', road: '道路', drive_note: '開車', walk_m: '步行 m', road_m: '有路 m', offroad_m: '無路 m', last_offroad_m: '最後無路 m', length_m: '長度 m', climb_m: '爬升 m', note: '備註' };
 map.on('click', (e) => {
-  if (curPanel === 'pAim') return;
+  if (curPanel === 'pAim' || curPanel === 'pEdit') return;
   if (map.queryRenderedFeatures(e.point, { layers: ['site-pt', 'site-obs'] }).length) return;
   const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
   const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'sel-offroad', 'sel-road', 'sel-walk', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
@@ -159,8 +159,9 @@ function openPanel(id) {
   document.querySelectorAll('#bar button').forEach((b) => b.classList.toggle('on', b.dataset.p === id));
   $('#sheetTitle').textContent = $('#' + id).dataset.t; $('#sheet').classList.remove('hidden');
   if (id === 'pSky') renderSky(); if (id === 'pSites') renderSiteList();
+  window.XL?.panelHook?.(curPanel);
 }
-function closePanel() { curPanel = null; $('#sheet').classList.add('hidden'); document.querySelectorAll('#bar button').forEach((b) => b.classList.remove('on')); }
+function closePanel() { const was = curPanel; curPanel = null; $('#sheet').classList.add('hidden'); document.querySelectorAll('#bar button').forEach((b) => b.classList.remove('on')); if (was) window.XL?.panelHook?.(null); }
 document.querySelectorAll('#bar button').forEach((b) => (b.onclick = () => openPanel(b.dataset.p)));
 $('#sheetClose').onclick = closePanel;
 
@@ -426,7 +427,7 @@ function parseGeoJSON(txt) {
     if (!f || !f.geometry) continue;
     const p = f.properties || {}, name = p.name || p.label || p['名稱'] || '';
     const isSite = f.geometry.type === 'Point' && (p.kind === 'site' || (!p.kind && !WATER_RE.test(name) && !MTN_RE.test(name) && name !== '穴'));
-    if (isSite) { const [lon, lat] = f.geometry.coordinates; const k = siteKeyOf(name, p); const nm = String(p['鄉鎮'] || name).replace(/^\s*#?\d+\.\s*/, ''); sites.push({ ...p, name: (k ? '#' + k + ' ' : '') + nm, '名次': k, lat, lon }); }
+    if (isSite) { const [lon, lat] = f.geometry.coordinates; const k = siteKeyOf(name, p); const nm = String(p['鄉鎮'] || name).replace(/^\s*#?\d+\.\s*/, ''); const s = { ...p, name: p._name || (k ? '#' + k + ' ' : '') + nm, '名次': k, lat, lon }; delete s._name; delete s.kind; sites.push(s); }
     else feats.push(normFeature(f.geometry, name, p));
   }
   return { sites, feats };
@@ -443,8 +444,9 @@ $('#fSites').onchange = async (e) => {
     if (r.sites.length) {
       // 以名次合併：保留 CSV 的詳細欄位
       const byKey = new Map(S.sites.map((s) => [s['名次'] || s.name, s]));
-      for (const s of r.sites) { const k = s['名次'] || s.name; byKey.set(k, { ...(byKey.get(k) || {}), ...s }); }
+      for (const s of r.sites) { const k = s['名次'] || s.name; if (s._deleted) { byKey.delete(k); S.dragons = S.dragons.filter((f) => String(f.properties.site) !== String(k)); continue; } byKey.set(k, { ...(byKey.get(k) || {}), ...s }); }
       S.sites = [...byKey.values()]; store.set('sites', S.sites); msg.push(`穴位 ${r.sites.length} 處`);
+      if (r.sites.some((x) => x._deleted) && !r.feats.length) await idb.set('dragons', S.dragons);
     }
     if (r.feats.length) {
       const keyOf = (f) => f.properties.site + '|' + f.properties.label + '|' + (f.properties.seg || '') + '|' + (f.properties.layer || '') + '|' + JSON.stringify(f.geometry.coordinates[0]);
@@ -477,7 +479,8 @@ idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d.length &&
 $('#bSitesClear').onclick = () => { S.sites = []; store.set('sites', []); S.dragons = []; idb.set('dragons', []); drawSites(); drawDragons(); renderSiteList(); highlightSite(''); };
 $('#qSites').oninput = renderSiteList;
 function drawSites() {
-  map.getSource('sites')?.setData({ type: 'FeatureCollection', features: S.sites.map((s, i) => ({ type: 'Feature', properties: { i, label: s.name, short: /觀測點|觀察點/.test(s.name || '') ? '觀察點 ' + String(s.name).replace(/^#\S+\s*/, '').replace(/觀測點|觀察點/, '').trim() : s['名次'] ? '#' + s['名次'] : '', cat: s['類別'] || '', obs: /觀測點|觀察點/.test(s.name || '') }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) });
+  map.getSource('sites')?.setData({ type: 'FeatureCollection', features: S.sites.map((s, i) => { const obs = s.type ? s.type === '觀察點' : /觀測點|觀察點/.test(s.name || ''), bare = String(s.name || '').replace(/^#\S+\s*/, '');
+    return { type: 'Feature', properties: { i, label: s.name, short: obs ? '觀察點 ' + bare.replace(/觀測點|觀察點/, '').trim() : s.type === '水口' ? '水口 ' + bare : s['名次'] ? '#' + s['名次'] + (s.src === 'user' || s.edited ? ' ' + bare : '') : '', cat: s.type === '水口' ? '水口' : s['類別'] || '', obs }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } }; }) });
 }
 function renderSiteList() {
   const q = $('#qSites').value.trim();
@@ -512,7 +515,7 @@ function goSite(i) {
   toast('已設為穴點：' + s.name); updateAll();
 }
 for (const lid of ['site-pt', 'site-obs']) map.on('click', lid, (e) => {
-  if (curPanel === 'pAim') return;
+  if (curPanel === 'pAim' || curPanel === 'pEdit') return;
   const s = S.sites[e.features[0].properties.i];
   const html = `<b>${esc(s.name)}</b><br>${['分數', '海拔', '少祖m', '龍長km', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<div class="btns"><button class="small" id="popGo">定向</button><button class="small" id="popNav">導航到穴</button><button class="small" id="popLook">反瞻</button></div>`;
   const pop = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat([s.lon, s.lat]).setHTML(html).addTo(map);
@@ -569,7 +572,7 @@ function updateTop() {
 function updateAll() { drawSky(); updateOverlay(); updateTop(); renderAim(); if (curPanel === 'pSky') renderSky(); renderCompass(); }
 
 drawDials(); renderSiteList(); renderAim();
-window.XL = { map, S, dist, bearing, esc, toast, norm, declUsed, now, goSite, closePanel, store };
+window.XL = { map, S, dist, bearing, esc, toast, norm, declUsed, now, goSite, closePanel, openPanel, store, idb, drawSites, drawDragons, renderSiteList, highlightSite, normFeature, panel: () => curPanel };
 setInterval(() => { if (!S.fixedTime) { drawSky(); if (curPanel === 'pSky') renderSky(); } }, 60000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

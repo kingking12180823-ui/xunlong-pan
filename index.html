@@ -34,6 +34,7 @@
   <button data-p="pSky">天星日晷</button>
   <button data-p="pAim">定向</button>
   <button data-p="pSites">穴位</button>
+  <button data-p="pEdit">編輯</button>
 </nav>
 
 <section id="sheet" class="hidden">
@@ -102,6 +103,26 @@
     <div id="siteList"></div>
   </div>
 
+  <div class="panel" id="pEdit" data-t="編輯（只存這支手機）">
+    <p class="note" id="edHint"></p>
+    <div class="btns seg" id="edTool"><button data-t="sel" class="on">選取</button><button data-t="穴場">＋穴場</button><button data-t="觀察點">＋觀察點</button><button data-t="水口">＋水口</button></div>
+    <div id="edForm" class="hidden">
+      <label class="row"><span>名稱</span><input id="edName" type="text" autocomplete="off"></label>
+      <label class="row"><span>類別</span><select id="edType"><option>穴場</option><option>水口</option><option>觀察點</option></select></label>
+      <label class="row"><span>備註</span><textarea id="edNote" rows="2"></textarea></label>
+      <p class="note" id="edPos"></p>
+      <div class="btns"><button id="edSave">套用</button><button id="edMove">移動</button><button id="edDel">刪除</button></div>
+      <div class="btns"><button id="edRoute">編輯步行路線</button></div>
+    </div>
+    <div id="edRouteBox" class="hidden">
+      <p class="note" id="edRouteInfo"></p>
+      <div class="btns seg" id="edRTool"><button data-t="drag" class="on">拖曳節點</button><button data-t="tog">有路/無路</button><button data-t="add">加節點</button><button data-t="del">刪節點</button></div>
+      <div class="btns"><button id="edRSave">儲存路線</button><button id="edRCancel">取消</button></div>
+    </div>
+    <div class="btns"><button id="edUndo">復原</button><button id="edExport">匯出 GeoJSON</button><button id="edCsv">匯出 CSV</button></div>
+    <p class="note" id="edCount"></p>
+  </div>
+
   </div>
 </section>
 
@@ -147,5 +168,6 @@
 <script src="astro.js"></script>
 <script src="app.js"></script>
 <script src="field.js"></script>
+<script src="edit.js"></script>
 </body>
 </html>
