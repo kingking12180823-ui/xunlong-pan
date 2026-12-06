@@ -79,8 +79,12 @@ const map = new maplibregl.Map({
   localIdeographFontFamily: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', attributionControl: { compact: true },
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
-const geo = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false });
+// 像 Google 地圖：藍點持續跟著移動、顯示朝向；按一下跟隨、拖地圖就停止跟隨（藍點照樣動）
+const geo = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true, maximumAge: 2000 }, trackUserLocation: true, showUserHeading: true, showAccuracyCircle: true, fitBoundsOptions: { maxZoom: 16 } });
 map.addControl(geo, 'top-right');
+geo.on('geolocate', (p) => { S.me = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; });
+// 曾允許定位的話，開 app 就自動開始顯示自己的位置
+map.on('load', () => { try { navigator.permissions?.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') geo.trigger(); }).catch(() => {}); } catch {} });
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
 function setBase(k) { for (const b of Object.keys(BASES)) map.setLayoutProperty('b_' + b, 'visibility', b === k ? 'visible' : 'none'); store.set('base', k); }
@@ -477,7 +481,7 @@ $('#fSites').onchange = async (e) => {
         if (!s._deleted && !s.edited && !s.src && delKeys.has(String(k))) continue;
         if (!s._deleted && old && (old.edited || old.src === 'user') && !s.edited) { byKey.set(k, { ...s, ...old }); continue; }
         if (s._deleted) { byKey.delete(k); S.dragons = S.dragons.filter((f) => String(f.properties.site) !== String(k)); continue; } byKey.set(k, { ...(byKey.get(k) || {}), ...s }); }
-      S.sites = [...byKey.values()]; store.set('sites', S.sites); msg.push(`穴位 ${r.sites.length} 處`);
+      S.sites = [...byKey.values()]; saveSites(); msg.push(`穴位 ${r.sites.length} 處`);
       if (r.sites.some((x) => x._deleted) && !r.feats.length) await idb.set('dragons', S.dragons);
     }
     if (r.feats.length) {
@@ -510,8 +514,19 @@ function highlightSite(key) {
   map.setFilter('sel-pts', ['all', k, ['==', ['geometry-type'], 'Point'], ['!=', ['get', 'r'], 'sight']]);
   S.selSite = key || '';
 }
-idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d.length && !d[0].properties.r ? segmentDragons(d.map((f) => normFeature(f.geometry, f.properties.label, f.properties))) : d; if (S.mapReady) drawDragons(); else S.pendingDragons = true; } });
-$('#bSitesClear').onclick = () => { S.sites = []; store.set('sites', []); S.dragons = []; idb.set('dragons', []); drawSites(); drawDragons(); renderSiteList(); highlightSite(''); };
+// 穴位存兩份（localStorage＋IndexedDB），並向瀏覽器申請「永久保存」，避免被系統清掉
+function saveSites() { store.set('sites', S.sites); idb.set('sites', S.sites); askPersist(); }
+async function askPersist() { try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {} storageInfo(); }
+async function storageInfo() {
+  let t = `這支手機已存：穴位 ${S.sites.length} 處、龍脈等線 ${S.dragons.length} 筆。`;
+  try { const p = await navigator.storage?.persisted?.(); t += p ? '已設為永久保存。' : '（瀏覽器未同意永久保存，空間不足時可能被清掉）'; } catch {}
+  if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone) t += '目前是主畫面 app。'; else t += '目前是瀏覽器；建議改用加到主畫面的 app（兩邊資料不相通）。';
+  const el = $('#storeInfo'); if (el) el.textContent = t;
+}
+if (!S.sites.length) idb.get('sites').then((v) => { if (Array.isArray(v) && v.length && !S.sites.length) { S.sites = v; store.set('sites', v); drawSites(); renderSiteList(); storageInfo(); } });
+else idb.get('sites').then((v) => { if (!Array.isArray(v) || v.length !== S.sites.length) idb.set('sites', S.sites); });
+idb.get('dragons').then((d) => { if (Array.isArray(d)) { S.dragons = d.length && !d[0].properties.r ? segmentDragons(d.map((f) => normFeature(f.geometry, f.properties.label, f.properties))) : d; if (S.mapReady) drawDragons(); else S.pendingDragons = true; storageInfo(); if (d.length) askPersist(); } });
+$('#bSitesClear').onclick = () => { S.sites = []; saveSites(); S.dragons = []; idb.set('dragons', []); drawSites(); drawDragons(); renderSiteList(); highlightSite(''); };
 $('#qSites').oninput = renderSiteList;
 function drawSites() {
   map.getSource('sites')?.setData({ type: 'FeatureCollection', features: S.sites.map((s, i) => { const obs = s.type ? s.type === '觀察點' : /觀測點|觀察點/.test(s.name || ''), bare = String(s.name || '').replace(/^#\S+\s*/, '');
@@ -607,7 +622,7 @@ function updateTop() {
 function updateAll() { drawSky(); updateOverlay(); updateTop(); renderAim(); if (curPanel === 'pSky') renderSky(); renderCompass(); }
 
 drawDials(); renderSiteList(); renderAim();
-window.XL = { map, S, dist, bearing, esc, toast, norm, declUsed, now, goSite, closePanel, openPanel, store, idb, drawSites, drawDragons, renderSiteList, highlightSite, normFeature, panel: () => curPanel };
+window.XL = { saveSites, storageInfo, map, S, dist, bearing, esc, toast, norm, declUsed, now, goSite, closePanel, openPanel, store, idb, drawSites, drawDragons, renderSiteList, highlightSite, normFeature, panel: () => curPanel };
 setInterval(() => { if (!S.fixedTime) { drawSky(); if (curPanel === 'pSky') renderSky(); } }, 60000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

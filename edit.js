@@ -17,7 +17,7 @@ const feats = (k) => S.dragons.filter((f) => String(f.properties.site) === Strin
 // ---------- 儲存與復原 ----------
 let saveT = 0;
 async function save(dragons) {
-  store.set('sites', S.sites); store.set('edits', log);
+  XL.saveSites(); store.set('edits', log);
   if (dragons) { clearTimeout(saveT); toast('儲存中…'); await idb.set('dragons', S.dragons); toast('已存在這支手機'); }
   XL.drawSites(); if (dragons) XL.drawDragons(); renderCount();
 }

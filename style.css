@@ -120,3 +120,9 @@ input[type=text]{background:#120d0a;border:1px solid #5a4430;border-radius:8px;m
 #nrSub{white-space:pre-line;margin:2px 0}
 #nearCard .btns{margin:8px 0 0;flex-wrap:nowrap}#nearCard .btns button{flex:1 1 0;min-height:44px}
 #nrDir small{font-size:14px;font-weight:normal;color:var(--mut)}
+#tbt{display:flex;gap:10px;align-items:center;background:#0b5a2a;border-radius:10px;padding:8px 10px;margin:-2px -4px 8px}
+#tbtArrow{font-size:44px;line-height:1;min-width:48px;text-align:center;color:#fff}
+#tbtMain{font-size:20px;font-weight:bold;color:#fff;line-height:1.25}
+#tbtSub{font-size:13px;color:#d8f5df;white-space:pre-line;margin-top:2px}
+#navCard.road .navRow{display:none}
+#navCard.road .btns:has(#nvGoogle){display:none}

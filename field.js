@@ -62,6 +62,9 @@ const nav = { on: false, watch: null, me: null, follow: true, heading: null, mod
 map.on('load', () => {
   map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'me-acc', type: 'circle', source: 'me', filter: ['==', ['get', 't'], 'acc'], paint: { 'circle-radius': ['get', 'px'], 'circle-color': '#1d8cff', 'circle-opacity': 0.15 } });
+  map.addSource('nav-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'nav-route-case', type: 'line', source: 'nav-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } });
+  map.addLayer({ id: 'nav-route', type: 'line', source: 'nav-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a73e8', 'line-width': 6 } });
   map.addLayer({ id: 'me-line', type: 'line', source: 'me', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#ffcc33', 'line-width': 2.5, 'line-dasharray': [1, 1.5] } });
   map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', filter: ['==', ['get', 't'], 'me'], paint: { 'circle-radius': 8, 'circle-color': '#1d8cff', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 });
@@ -87,15 +90,103 @@ function walkAim(walk) {
   return { aim: { lat: cs[j][1], lon: cs[j][0] }, off: bd, rest };
 }
 const fmtD = (m) => (m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 2) + ' km' : Math.round(m) + ' m');
+// ---------- 道路逐段導航（有路段：目前位置 → 下車點；只送出這兩點，不送穴位） ----------
+const RT = { route: null, to: null, mode: null, busy: false, last: 0, off: 0, said: {}, course: null, prev: null, fail: 0 };
+const PROF = { driving: 'car', 'two-wheeler': 'car', bicycling: 'bike', walking: 'foot' };
+const MOD = { uturn: '迴轉', 'sharp right': '向右急轉', right: '右轉', 'slight right': '靠右', straight: '直行', 'slight left': '靠左', left: '左轉', 'sharp left': '向左急轉' };
+const ARW = { uturn: '⤺', 'sharp right': '↱', right: '↱', 'slight right': '↗', straight: '↑', 'slight left': '↖', left: '↰', 'sharp left': '↰' };
+const P = (c) => ({ lat: c[1], lon: c[0] });
+function roadName(s) { const n = [s.ref, s.name].filter(Boolean).join(' '); return n ? n.replace(/;/g, '/') : ''; }
+function instr(s, i, steps) {
+  const m = s.maneuver, mod = MOD[m.modifier] || '', nm = roadName(s);
+  switch (m.type) {
+    case 'depart': return `出發${nm ? '，沿 ' + nm : ''}`;
+    case 'arrive': return '抵達下車點';
+    case 'roundabout': case 'rotary': return `進入圓環，從第 ${m.exit || 1} 個出口出去${nm ? '，往 ' + nm : ''}`;
+    case 'exit roundabout': case 'exit rotary': return `出圓環${nm ? '，往 ' + nm : ''}`;
+    case 'fork': return `岔路${/left/.test(m.modifier) ? '靠左' : '靠右'}${nm ? '，往 ' + nm : ''}`;
+    case 'on ramp': return `${mod && mod !== '直行' ? mod : ''}上匝道${nm ? '，往 ' + nm : ''}`;
+    case 'off ramp': return `${mod && mod !== '直行' ? mod : ''}下匝道${nm ? '，往 ' + nm : ''}`;
+    case 'merge': return `併入${nm || '主線'}`;
+    case 'new name': case 'continue': return `${mod && mod !== '直行' ? mod + '，' : ''}繼續${nm ? '走 ' + nm : '直行'}`;
+    case 'end of road': return `路底${mod || '轉彎'}${nm ? '，進入 ' + nm : ''}`;
+    default: return `${mod || '轉彎'}${nm ? '，進入 ' + nm : ''}`;
+  }
+}
+async function fetchRoute(from, to) {
+  const prof = PROF[nav.mode] || 'car', q = `${from.lon.toFixed(6)},${from.lat.toFixed(6)};${to.lon.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
+  const urls = [`https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${q}`];
+  if (prof === 'car') urls.push(`https://router.project-osrm.org/route/v1/driving/${q}`);
+  for (const u of urls) {
+    try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000); const r = await fetch(u, { signal: ac.signal }); clearTimeout(t); if (!r.ok) continue; const j = await r.json(); if (j.code === 'Ok' && j.routes?.[0]) return j.routes[0]; } catch {}
+  }
+  return null;
+}
+function prepRoute(r) {
+  const line = [], stepAt = []; let acc = 0;
+  for (const s of r.legs[0].steps) {
+    stepAt.push(acc);
+    const cs = s.geometry.coordinates; for (let k = line.length ? 1 : 0; k < cs.length; k++) line.push(cs[k]);
+    acc += s.distance;
+  }
+  const cum = [0]; for (let k = 1; k < line.length; k++) cum.push(cum[k - 1] + dist(P(line[k - 1]), P(line[k])));
+  const scale = cum[cum.length - 1] ? acc / cum[cum.length - 1] : 1; for (let k = 0; k < cum.length; k++) cum[k] *= scale;
+  return { steps: r.legs[0].steps, stepAt, line, cum, total: acc, dur: r.duration };
+}
+function locate(R, me) { // 投影到路線：回傳沿線距離與偏離距離
+  const kx = 111320 * Math.cos(me.lat * D), ky = 110540; let best = { off: 1e9, along: 0 };
+  for (let k = 0; k < R.line.length - 1; k++) {
+    const a = R.line[k], b = R.line[k + 1], ax = (a[0] - me.lon) * kx, ay = (a[1] - me.lat) * ky, bx = (b[0] - me.lon) * kx, by = (b[1] - me.lat) * ky;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0, off = Math.hypot(ax + t * dx, ay + t * dy);
+    if (off < best.off) best = { off, along: R.cum[k] + t * (R.cum[k + 1] - R.cum[k]), k };
+  }
+  return best;
+}
+function sayNav(t) { try { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; speechSynthesis.speak(u); } catch {} }
+const spokenD = (m) => (m >= 1000 ? (m / 1000).toFixed(1).replace(/\.0$/, '') + ' 公里' : (m >= 100 ? Math.round(m / 50) * 50 : Math.round(m / 10) * 10) + ' 公尺');
+function drawRouteLine() { map.getSource('nav-route')?.setData({ type: 'FeatureCollection', features: RT.route ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: RT.route.line } }] : [] }); }
+function clearRoad() { RT.route = null; RT.to = null; RT.said = {}; $('#tbt').classList.add('hidden'); drawRouteLine(); }
+async function getRoute(to, why) {
+  if (RT.busy || !nav.me) return; RT.busy = true; RT.last = Date.now();
+  $('#tbtMain').textContent = why === 'reroute' ? '重新規劃路線中…' : '規劃道路路線中…'; $('#tbt').classList.remove('hidden');
+  const r = await fetchRoute(nav.me, to); RT.busy = false;
+  if (!r) { RT.fail++; RT.route = null; drawRouteLine(); $('#tbtArrow').textContent = '⚠'; $('#tbtMain').textContent = '取不到道路路線（沒網路或服務忙）'; $('#tbtSub').textContent = '先照箭頭方向，或按「Google 地圖」導航到下車點；稍後會自動再試。'; return; }
+  RT.fail = 0; RT.route = prepRoute(r); RT.to = to; RT.mode = nav.mode; RT.said = {}; RT.off = 0; drawRouteLine();
+  const first = RT.route.steps[1] ? instr(RT.route.steps[1], 1) : '';
+  sayNav(why === 'reroute' ? '已重新規劃路線。' : `開始導航，到下車點 ${spokenD(RT.route.total)}，大約 ${Math.max(1, Math.round(RT.route.dur / 60))} 分鐘。${RT.route.steps.length > 1 ? spokenD(RT.route.stepAt[1]) + '後，' + first : ''}`);
+  if (why !== 'reroute' && nav.follow) map.fitBounds(RT.route.line.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(RT.route.line[0], RT.route.line[0])), { padding: { top: 260, bottom: 120, left: 40, right: 70 }, duration: 800 });
+}
+// 每次定位更新時呼叫：有路段才用；接近下車點（150 m）就交回原本的步行引導
+function roadNav(st) {
+  const toPark = st.stage.startsWith('先') && st.t.name === '下車點';
+  if (!toPark || dist(nav.me, st.t) < 150) { if (RT.route || !$('#tbt').classList.contains('hidden')) { if (RT.route && toPark) sayNav('快到下車點了，接下來看步行引導。'); clearRoad(); } return false; }
+  const to = { lat: st.t.lat, lon: st.t.lon };
+  if (!RT.route || RT.mode !== nav.mode || dist(RT.to, to) > 30) { if (!RT.busy && Date.now() - RT.last > (RT.fail ? 30000 : 0)) getRoute(to, 'start'); return true; }
+  const R = RT.route, loc = locate(R, nav.me), tol = Math.max(45, (nav.me.acc || 0) * 1.5);
+  if (loc.off > tol) { RT.off++; if (RT.off >= 3 && Date.now() - RT.last > 10000) { getRoute(to, 'reroute'); return true; } } else RT.off = 0;
+  let i = 0; while (i + 1 < R.steps.length && R.stepAt[i + 1] <= loc.along + 5) i++;
+  const nx = R.steps[i + 1], dNext = nx ? R.stepAt[i + 1] - loc.along : R.total - loc.along, cur = R.steps[i];
+  const rest = Math.max(0, R.total - loc.along), sec = R.dur * (rest / (R.total || 1)), eta = new Date(Date.now() + sec * 1000);
+  const m = nx?.maneuver || { type: 'arrive' };
+  $('#tbtArrow').textContent = m.type === 'arrive' ? '🅿' : /roundabout|rotary/.test(m.type) ? '⟳' : ARW[m.modifier] || '↑';
+  $('#tbtMain').textContent = `${fmtD(Math.max(0, dNext))}　${nx ? instr(nx, i + 1) : '抵達下車點'}`;
+  $('#tbtSub').textContent = `${roadName(cur) ? '目前：' + roadName(cur) + '　' : ''}剩 ${fmtD(rest)}・約 ${Math.max(1, Math.round(sec / 60))} 分・${String(eta.getHours()).padStart(2, '0')}:${String(eta.getMinutes()).padStart(2, '0')} 到${loc.off > tol ? `\n⚠ 偏離路線 ${Math.round(loc.off)} m` : ''}`;
+  $('#tbt').classList.remove('hidden');
+  // 語音：依交通方式在幾個距離各念一次
+  const TH = { driving: [800, 250, 50], 'two-wheeler': [600, 200, 40], bicycling: [300, 100, 25], walking: [120, 30] }[nav.mode] || [500, 150, 40];
+  if (nx) for (const th of TH) { const k = (i + 1) + '-' + th; if (dNext <= th && !RT.said[k]) { for (const t2 of TH) if (t2 >= th) RT.said[(i + 1) + '-' + t2] = 1; sayNav(th === TH[TH.length - 1] ? instr(nx, i + 1) : `${spokenD(dNext)}後，${instr(nx, i + 1)}`); break; } }
+  return true;
+}
 let xueZ = null;
 function renderNav() {
   const site = curSite(); if (!site || !nav.on) return;
   const st = navTarget(site);
   const hasPark = !!siteFeats(site['名次']).find((x) => x.properties.r === 'park');
   $('#nvGoogle').textContent = `Google 地圖${{ driving: '開車', 'two-wheeler': '騎機車', bicycling: '騎自行車', walking: '步行' }[nav.mode]}到下車點`;
-  $('#nvGoogle').classList.toggle('on', st.stage.startsWith('先'));
+  $('#nvGoogle').classList.toggle('on', st.stage.startsWith('先') && !RT.route && RT.fail > 0);
   $('#navStage').textContent = `#${site['名次']} ${site.name.replace(/^#\S+\s*/, '')}｜${st.stage}`;
   if (!nav.me) { $('#navDist').textContent = '定位中…'; $('#navSub').textContent = '請允許位置權限，到空曠處 GPS 較準。'; return; }
+  $('#navCard').classList.toggle('road', roadNav(st) && !!RT.route);
   let aim = st.t, extra = '';
   if (st.t.name === '穴' && st.walk) {
     const w = walkAim(st.walk); aim = w.aim; extra = `\n離路線 ${Math.round(w.off)} m，路線剩 ${fmtD(w.rest)}`;
@@ -126,7 +217,12 @@ function renderNav() {
 }
 function onPos(p) {
   nav.me = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude };
-  if (nav.follow) map.easeTo({ center: [nav.me.lon, nav.me.lat], duration: 600 });
+  // 行進方向：移動中用 GPS 航向，否則用前後兩點
+  if (p.coords.heading != null && !isNaN(p.coords.heading) && (p.coords.speed || 0) > 1.5) RT.course = p.coords.heading;
+  else if (RT.prev && dist(RT.prev, nav.me) > 15) RT.course = bearing(RT.prev, nav.me);
+  if (!RT.prev || dist(RT.prev, nav.me) > 15) RT.prev = nav.me;
+  // 跟隨：有道路路線時像車用導航，地圖轉成行進方向朝上、斜視
+  if (nav.follow) map.easeTo(RT.route && RT.course != null ? { center: [nav.me.lon, nav.me.lat], bearing: RT.course, pitch: 50, zoom: Math.max(map.getZoom(), nav.mode === 'walking' ? 17 : 15.5), offset: [0, 120], duration: 800 } : { center: [nav.me.lon, nav.me.lat], duration: 600 });
   renderNav();
 }
 function navHeading(ev) {
@@ -148,13 +244,14 @@ async function startNav() {
   const site = curSite(); if (!site) { toast('請先在「穴位」選一個穴'); return; }
   X.closePanel(); nav.on = true; nav.arrived = false; $('#navCard').classList.remove('hidden');
   xueZ = null; elevAt(site.lon, site.lat).then((z) => { xueZ = z; renderNav(); });
+  if (!nav.me && S.me) nav.me = { ...S.me }; // 先用地圖藍點的位置，不用等 GPS 第一筆
   askOrientation();
   if (!navigator.geolocation) { toast('這支手機不支援定位'); return; }
   if (nav.watch == null) nav.watch = navigator.geolocation.watchPosition(onPos, (e) => toast('定位失敗：' + e.message), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   renderNav();
 }
 function endNav() {
-  nav.on = false; $('#navCard').classList.add('hidden');
+  nav.on = false; $('#navCard').classList.add('hidden'); clearRoad(); try { speechSynthesis.cancel(); } catch {}
   if (nav.watch != null) { navigator.geolocation.clearWatch(nav.watch); nav.watch = null; }
   map.getSource('me')?.setData({ type: 'FeatureCollection', features: [] });
 }
