@@ -58,22 +58,23 @@ function lookTargets(site) {
 }
 
 // ---------- 導航到穴 ----------
-const nav = { on: false, watch: null, me: null, follow: true, heading: null };
+const nav = { on: false, watch: null, me: null, follow: true, heading: null, mode: X.store.get('navMode', 'driving'), offWarn: 0 };
 map.on('load', () => {
   map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'me-acc', type: 'circle', source: 'me', filter: ['==', ['get', 't'], 'acc'], paint: { 'circle-radius': ['get', 'px'], 'circle-color': '#1d8cff', 'circle-opacity': 0.15 } });
   map.addLayer({ id: 'me-line', type: 'line', source: 'me', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#ffcc33', 'line-width': 2.5, 'line-dasharray': [1, 1.5] } });
   map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', filter: ['==', ['get', 't'], 'me'], paint: { 'circle-radius': 8, 'circle-color': '#1d8cff', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 });
+const MODE_VERB = () => ({ driving: '開車', 'two-wheeler': '騎機車', bicycling: '騎自行車', walking: '走路' }[nav.mode]);
 function navTarget(site) {
   const f = siteFeats(site['名次']);
   const park = f.find((x) => x.properties.r === 'park'), walk = f.find((x) => x.properties.r === 'walk' && /步行路線/.test(x.properties.label)) || f.find((x) => x.properties.r === 'walk');
   const xue = { name: '穴', lat: site.lat, lon: site.lon };
-  if (!nav.me || !park) return { stage: park ? '先開車到下車點' : '直線前往穴場', t: park ? { name: '下車點', lat: park.geometry.coordinates[1], lon: park.geometry.coordinates[0], p: park.properties } : xue, walk };
+  if (!nav.me || !park) return { stage: park ? '先' + MODE_VERB() + '到下車點' : '直線前往穴場', t: park ? { name: '下車點', lat: park.geometry.coordinates[1], lon: park.geometry.coordinates[0], p: park.properties } : xue, walk };
   const dPark = dist(nav.me, { lat: park.geometry.coordinates[1], lon: park.geometry.coordinates[0] }), dXue = dist(nav.me, xue);
   // 距下車點 300 m 以上、且比下車點離穴還遠 → 先到下車點
   const pk = { lat: park.geometry.coordinates[1], lon: park.geometry.coordinates[0] };
-  if (dPark > 300 && dXue > dist(pk, xue)) return { stage: '先開車到下車點', t: { name: '下車點', ...pk, p: park.properties }, walk };
+  if (dPark > 300 && dXue > dist(pk, xue)) return { stage: '先' + MODE_VERB() + '到下車點', t: { name: '下車點', ...pk, p: park.properties }, walk };
   return { stage: walk ? '沿步行路線走到穴' : '步行前往穴場', t: xue, walk };
 }
 // 沿步行路線：找下一個要走向的點（路線上離我最近點再往前 60 m）
@@ -90,11 +91,15 @@ let xueZ = null;
 function renderNav() {
   const site = curSite(); if (!site || !nav.on) return;
   const st = navTarget(site);
+  const hasPark = !!siteFeats(site['名次']).find((x) => x.properties.r === 'park');
+  $('#nvGoogle').textContent = `Google 地圖${{ driving: '開車', 'two-wheeler': '騎機車', bicycling: '騎自行車', walking: '步行' }[nav.mode]}到${hasPark ? '下車點' : '穴旁'}`;
+  $('#nvGoogle').classList.toggle('on', st.stage.startsWith('先'));
   $('#navStage').textContent = `#${site['名次']} ${site.name.replace(/^#\S+\s*/, '')}｜${st.stage}`;
   if (!nav.me) { $('#navDist').textContent = '定位中…'; $('#navSub').textContent = '請允許位置權限，到空曠處 GPS 較準。'; return; }
   let aim = st.t, extra = '';
   if (st.t.name === '穴' && st.walk) {
     const w = walkAim(st.walk); aim = w.aim; extra = `\n離路線 ${Math.round(w.off)} m，路線剩 ${fmtD(w.rest)}`;
+    if (w.off > 50 && Date.now() - nav.offWarn > 60000) { nav.offWarn = Date.now(); toast(`偏離路線 ${Math.round(w.off)} m，請照箭頭回到線上`); try { navigator.vibrate?.(400); } catch {} }
     // 目前在有路段還是無路越野段
     const segs = siteFeats(site['名次']).filter((x) => x.properties.r === 'road' || x.properties.r === 'offroad');
     let best = null, bd = 1e9;
@@ -107,7 +112,7 @@ function renderNav() {
   const d = dist(nav.me, st.t), az = bearing(nav.me, aim);
   $('#navDist').textContent = fmtD(d);
   const dz = nav.me.alt != null && xueZ != null && st.t.name === '穴' ? `　高差 ${Math.round(xueZ - nav.me.alt) > 0 ? '+' : ''}${Math.round(xueZ - nav.me.alt)} m` : '';
-  const hint = st.t.p ? `\n${[st.t.p.road, st.t.p.drive_note].filter(Boolean).join('，')}` : '';
+  const hint = st.t.p ? `\n${st.t.p.drive_note && st.t.p.road && String(st.t.p.drive_note).startsWith(st.t.p.road) ? st.t.p.drive_note : [st.t.p.road, st.t.p.drive_note].filter(Boolean).join('，')}` : '';
   $('#navSub').textContent = `往 ${az.toFixed(0)}°（${shanOf(az)}）${dz}　GPS ±${Math.round(nav.me.acc)} m${extra}${hint}${st.walk?.properties?.note ? '\n' + st.walk.properties.note.replace(/^最後\s*\d+\s*m\s*沒有路，要沿稜線自己開路/, '').replace(/^（/, '（').trim() : (!st.walk && st.t.name === '穴' ? '\n建議沿稜線走，避開谷底竹林陡坡' : '')}`;
   const hdg = nav.heading != null ? nav.heading : map.getBearing();
   $('#navPtr').style.transform = `rotate(${az - hdg}deg)`;
@@ -155,6 +160,20 @@ function endNav() {
 }
 $('#nvFollow').onclick = () => { nav.follow = !nav.follow; $('#nvFollow').classList.toggle('on', nav.follow); };
 $('#nvEnd').onclick = endNav;
+document.querySelectorAll('#nvMode button').forEach((b) => { b.classList.toggle('on', b.dataset.m === nav.mode); b.onclick = () => { nav.mode = b.dataset.m; X.store.set('navMode', nav.mode); document.querySelectorAll('#nvMode button').forEach((x) => x.classList.toggle('on', x === b)); renderNav(); }; });
+// 有路段交給 Google 地圖：從目前位置到下車點（沒有下車點就到穴旁），只在按下時才送出座標
+$('#nvGoogle').onclick = () => {
+  const site = curSite(); if (!site) return;
+  const park = siteFeats(site['名次']).find((x) => x.properties.r === 'park');
+  const d = park ? park.geometry.coordinates : [site.lon, site.lat];
+  const u = new URL('https://www.google.com/maps/dir/');
+  u.searchParams.set('api', '1');
+  if (nav.me) u.searchParams.set('origin', nav.me.lat.toFixed(6) + ',' + nav.me.lon.toFixed(6));
+  u.searchParams.set('destination', (+d[1]).toFixed(6) + ',' + (+d[0]).toFixed(6));
+  u.searchParams.set('travelmode', nav.mode);
+  window.open(u.toString(), '_blank');
+  toast('到了下車點再回到這裡，沿綠線、紅虛線走到穴');
+};
 $('#nvLook').onclick = () => startLook();
 $('#bNav').onclick = startNav;
 map.on('dragstart', () => { if (nav.on && nav.follow) { nav.follow = false; $('#nvFollow').classList.remove('on'); } });
