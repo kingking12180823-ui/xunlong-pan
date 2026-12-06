@@ -1,6 +1,6 @@
 // 尋龍盤 service worker：程式本體離線可用，地圖圖磚看過的會留快取（上限約 3000 張）
-const SHELL = 'xl-shell-v12', TILES = 'xl-tiles-v1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'luopan.js', 'astro.js', 'field.js', 'edit.js', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const SHELL = 'xl-shell-v13', TILES = 'xl-tiles-v1';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'luopan.js', 'astro.js', 'field.js', 'edit.js', 'near.js', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== TILES).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 let n = 0;
@@ -20,3 +20,8 @@ self.addEventListener('fetch', (e) => {
   }
 });
 async function trim(c) { const ks = await c.keys(); for (let i = 0; i < ks.length - 3000; i++) await c.delete(ks[i]); }
+// 接近提醒的通知：點了回到 app
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => cs.length ? cs[0].focus() : self.clients.openWindow('./')));
+});

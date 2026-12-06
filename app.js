@@ -333,7 +333,7 @@ function parseCSV(txt) {
   const h = rows.shift() || [], idx = (n) => h.findIndex((x) => x.trim() === n);
   const iLat = idx('緯度'), iLon = idx('經度');
   if (iLat < 0 || iLon < 0) throw new Error('CSV 需要「緯度」「經度」欄');
-  const pick = ['名次', 'site', '類別', '幹枝', '分數', '鄉鎮', '海拔', '推估坐向', '面向°', '太祖', '山脈', '少祖m', '父母m', '過峽深m', '起伏次數', '砂層左', '砂層右', '龍長km', '水口km', '水龍轉數', '可達性'].map((n) => [n, idx(n)]).filter(([, i]) => i >= 0);
+  const pick = ['名次', 'site', '類別', '幹枝', '分數', '兩路交會', '鄉鎮', '海拔', '推估坐向', '面向°', '太祖', '山脈', '少祖m', '父母m', '過峽深m', '起伏次數', '砂層左', '砂層右', '龍長km', '水口km', '水龍轉數', '可達性'].map((n) => [n, idx(n)]).filter(([, i]) => i >= 0);
   return rows.filter((r) => r.length > iLon && r[iLat]).map((r) => {
     const o = { lat: +r[iLat], lon: +r[iLon] }; for (const [n, i] of pick) o[n] = r[i]; if (!o['名次'] && o.site) o['名次'] = o.site; o.name = (o['名次'] ? '#' + o['名次'] + ' ' : '') + (o['鄉鎮'] || ''); return o;
   }).filter((o) => isFinite(o.lat) && isFinite(o.lon));
@@ -432,19 +432,51 @@ function parseGeoJSON(txt) {
   }
   return { sites, feats };
 }
+// 讀 zip（不靠外部函式庫：讀中央目錄，deflate 用瀏覽器內建 DecompressionStream）
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+  let eo = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eo = i; break; }
+  if (eo < 0) throw new Error('不是有效的 zip 檔');
+  const n = dv.getUint16(eo + 10, true); let p = dv.getUint32(eo + 16, true); const out = [];
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = td.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (name.endsWith('/') || /(^|\/)(__MACOSX|\.)/.test(name)) continue;
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(ds, ds + csize);
+    out.push({ name, get: async () => method === 0 ? td.decode(raw) : method === 8 ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : (() => { throw new Error(name + ' 壓縮格式不支援'); })() });
+  }
+  return out;
+}
+function parseAny(name, txt) {
+  const t0 = txt.trimStart();
+  if (/\.(geo)?json$/i.test(name) || t0.startsWith('{')) return parseGeoJSON(txt);
+  if (/\.kml$/i.test(name) || t0.startsWith('<')) return parseKML(txt);
+  return { sites: parseCSV(txt), feats: [] };
+}
 $('#fSites').onchange = async (e) => {
-  const file = e.target.files[0]; if (!file) return;
+  const files = [...e.target.files]; if (!files.length) return;
   try {
-    const txt = await file.text(), t0 = txt.trimStart();
-    let r;
-    if (/\.(geo)?json$/i.test(file.name) || t0.startsWith('{')) r = parseGeoJSON(txt);
-    else if (/\.kml$/i.test(file.name) || t0.startsWith('<')) r = parseKML(txt);
-    else r = { sites: parseCSV(txt), feats: [] };
+    const r = { sites: [], feats: [] }; let nf = 0;
+    const add = (x) => { r.sites.push(...x.sites); for (const f of x.feats) r.feats.push(f); nf++; };
+    for (const file of files) {
+      const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      if (/\.zip$/i.test(file.name) || (head[0] === 0x50 && head[1] === 0x4b)) {
+        toast('解壓縮中…');
+        const ents = (await unzip(await file.arrayBuffer())).filter((x) => /\.(csv|json|geojson|kml)$/i.test(x.name)).sort((a, b) => a.name.localeCompare(b.name));
+        for (const [j, en] of ents.entries()) { toast(`讀取 ${j + 1}/${ents.length}：${en.name.split('/').pop()}`); add(parseAny(en.name, await en.get())); await new Promise((ok) => setTimeout(ok, 30)); }
+      } else add(parseAny(file.name, await file.text()));
+    }
     const msg = [];
     if (r.sites.length) {
       // 以名次合併：保留 CSV 的詳細欄位
       const byKey = new Map(S.sites.map((s) => [s['名次'] || s.name, s]));
-      for (const s of r.sites) { const k = s['名次'] || s.name; if (s._deleted) { byKey.delete(k); S.dragons = S.dragons.filter((f) => String(f.properties.site) !== String(k)); continue; } byKey.set(k, { ...(byKey.get(k) || {}), ...s }); }
+      // 手機上改過的點以手機為準；手機上刪掉的不再加回來（除非匯入的就是修改檔）
+      const delKeys = new Set((store.get('edits', { deleted: [] }).deleted || []).map((d) => String(d['名次'])));
+      for (const s of r.sites) { const k = s['名次'] || s.name, old = byKey.get(k);
+        if (!s._deleted && !s.edited && !s.src && delKeys.has(String(k))) continue;
+        if (!s._deleted && old && (old.edited || old.src === 'user') && !s.edited) { byKey.set(k, { ...s, ...old }); continue; }
+        if (s._deleted) { byKey.delete(k); S.dragons = S.dragons.filter((f) => String(f.properties.site) !== String(k)); continue; } byKey.set(k, { ...(byKey.get(k) || {}), ...s }); }
       S.sites = [...byKey.values()]; store.set('sites', S.sites); msg.push(`穴位 ${r.sites.length} 處`);
       if (r.sites.some((x) => x._deleted) && !r.feats.length) await idb.set('dragons', S.dragons);
     }
@@ -452,6 +484,9 @@ $('#fSites').onchange = async (e) => {
       const keyOf = (f) => f.properties.site + '|' + f.properties.label + '|' + (f.properties.seg || '') + '|' + (f.properties.layer || '') + '|' + JSON.stringify(f.geometry.coordinates[0]);
       // 新檔涵蓋的穴位（分「龍脈水龍」與「護砂」兩組）以新資料取代舊資料，避免新舊版本混在一起
       const grp = (f) => String(f.properties.site) + '|' + (['sand', 'access', 'sight'].includes(f.properties.kind) ? f.properties.kind : 'line');
+      const mine = new Set(S.sites.filter((x) => x.routeEdited).map((x) => String(x['名次'])));
+      const gone = new Set((store.get('edits', { deleted: [] }).deleted || []).map((d) => String(d['名次'])));
+      r.feats = r.feats.filter((f) => !gone.has(String(f.properties.site)) && !(f.properties.kind === 'access' && mine.has(String(f.properties.site)) && !f.properties.edited)); // 手機上刪掉的、改過的路線不被覆蓋
       const fresh = new Set(r.feats.map(grp));
       const m = new Map(S.dragons.filter((f) => !fresh.has(grp(f))).map((f) => [keyOf(f), f])); for (const f of r.feats) m.set(keyOf(f), f);
       S.dragons = segmentDragons([...m.values()]); toast('儲存中…'); await idb.set('dragons', S.dragons);
@@ -460,7 +495,7 @@ $('#fSites').onchange = async (e) => {
       const nA = r.feats.filter((f) => f.properties.kind === 'access').length, nT = r.feats.filter((f) => f.properties.kind === 'sight').length;
       msg.push([nM && `山龍 ${nM}`, nW && `水龍 ${nW}`, nS && `護砂 ${nS}`, nA && `踏勘路線 ${nA}`, nT && `反瞻目標 ${nT}`].filter(Boolean).join('、') + ' 筆');
     }
-    drawSites(); drawDragons(); renderSiteList(); toast(msg.length ? '已匯入 ' + msg.join('，') : '檔案裡沒有可用的資料');
+    drawSites(); drawDragons(); renderSiteList(); toast(msg.length ? `已匯入${nf > 1 ? ` ${nf} 個檔：` : ' '}` + msg.join('，') : '檔案裡沒有可用的資料');
   } catch (err) { toast('匯入失敗：' + err.message); }
   e.target.value = '';
 };

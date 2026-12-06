@@ -95,8 +95,15 @@
   </div>
 
   <div class="panel" id="pSites" data-t="候選穴位（只存在這支手機）">
-    <p class="note">匯入穴位 CSV、私人 KML 或龍脈 GeoJSON（可分次匯入，會合併）。資料只存在本機，不會上傳。點穴位會高亮它的山龍、水龍，並自動定出坐山與水口。</p>
-    <label class="filebtn">匯入 CSV / KML / GeoJSON<input type="file" id="fSites"></label>
+    <p class="note">匯入我給你的 zip 壓縮檔，一次全部載入（也接受單一 CSV、KML、GeoJSON，會合併）。資料只存在本機，不會上傳。點穴位會高亮它的山龍、水龍，並自動定出坐山與水口。</p>
+    <div class="nearbox">
+      <label class="row"><span>騎車接近提醒</span><input type="checkbox" id="nrOn"><small class="note" style="margin:0">接近穴場時震動、語音、跳卡片</small></label>
+      <label class="row"><span>距離</span><select id="nrDist"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="3000">3 km</option><option value="5000">5 km</option></select></label>
+      <label class="row"><span>提醒哪些</span><select id="nrWhich"><option value="good">兩路交會＋踏勘點＋自己新增</option><option value="all">全部（含未兩路交會、觀察點）</option></select></label>
+      <label class="row"><span>語音念出</span><input type="checkbox" id="nrVoice" checked></label>
+      <p class="note" id="nrStat">騎車時請讓 app 留在畫面上（開著時螢幕會保持亮著）。手機鎖螢幕或切到別的 app，網頁版就收不到定位，不會提醒。</p>
+    </div>
+    <label class="filebtn">匯入資料（一個 zip 檔就好）<input type="file" id="fSites" multiple></label>
     <p class="note" id="dragonInfo"></p>
     <div class="btns"><button id="bSitesClear">清除匯入資料</button></div>
     <input type="search" id="qSites" placeholder="搜尋鄉鎮或名次">
@@ -126,6 +133,13 @@
   </div>
 </section>
 
+<div id="nrChip" class="hidden"></div>
+<div id="nearCard" class="hidden">
+  <div id="nrDir"></div>
+  <div id="nrName"></div>
+  <div id="nrSub" class="note"></div>
+  <div class="btns"><button id="nrGo" class="on">導航</button><button id="nrSee">看地圖</button><button id="nrSkip">略過</button></div>
+</div>
 <!-- 全螢幕手機羅盤 -->
 <section id="compassView" class="hidden">
   <div id="cHead"></div>
@@ -169,5 +183,6 @@
 <script src="app.js"></script>
 <script src="field.js"></script>
 <script src="edit.js"></script>
+<script src="near.js"></script>
 </body>
 </html>
