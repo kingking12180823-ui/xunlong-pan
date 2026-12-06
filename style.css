@@ -82,7 +82,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 
 /* 踏勘 */
-#navCard{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:8;background:#1b1410ee;border:2px solid var(--gold);border-radius:14px;padding:8px 10px}
+#navCard{position:fixed;left:8px;right:56px;top:calc(env(safe-area-inset-top) + 6px);z-index:8;background:#1b1410ee;border:2px solid var(--gold);border-radius:14px;padding:8px 10px}
 .navRow{display:flex;gap:10px;align-items:center}
 #navArrow{width:92px;height:92px;flex:none}
 .na-ring{fill:#2a1d16;stroke:var(--gold);stroke-width:3}

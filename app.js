@@ -62,7 +62,9 @@ layers.push(
   { id: 'sel-dragon-case', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff8e8', 'line-width': ['match', ['get', 'seg'], 'near', 14, 'mid', 9.5, 6], 'line-opacity': 0.9 } },
   { id: 'sel-dragon', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#b0702a', ['match', ['get', 'level'], '幹龍', '#7a1208', '大枝龍', '#c0392b', '小枝龍', '#e8735f', '#c0392b']], 'line-width': ['match', ['get', 'seg'], 'near', 10, 'mid', 6, 3] } },
   { id: 'sel-walk-case', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 7 } },
-  { id: 'sel-walk', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 4, 'line-dasharray': [0.6, 1.6] } },
+  { id: 'sel-walk', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 3, 'line-dasharray': [0.6, 1.6] } },
+  { id: 'sel-road', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#18a84b', 'line-width': 5 } },
+  { id: 'sel-offroad', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#e0251b', 'line-width': 5, 'line-dasharray': [1.4, 1] } },
   { id: 'sel-pts', type: 'symbol', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'icon-image': ['concat', 'i-', ['get', 'r']], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['match', ['get', 'r'], 'xue', 9, 'kou', 8, 'xia', 7, 1] } },
   { id: 'aim-line', type: 'line', source: 'aims', paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [2, 1] } },
   { id: 'site-pt', type: 'circle', source: 'sites', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 10, 5, 13, 9], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#b8322a'], 'circle-stroke-color': '#ffe7a8' } },
@@ -111,14 +113,14 @@ map.on('styleimagemissing', (e) => {
   map.addImage(e.id, c.getImageData(0, 0, w * k, h * k), { pixelRatio: k });
 });
 // 點了才顯示文字
-const ROLE_NAME = { walk: '步行路線', dragon: '來龍', water: '水龍', fast: '急流段', slow: '緩流段', wrap: '環抱水（平洋）', sand: '護砂' };
+const ROLE_NAME = { road: '有路段', offroad: '無路越野段', walk: '步行路線', dragon: '來龍', water: '水龍', fast: '急流段', slow: '緩流段', wrap: '環抱水（平洋）', sand: '護砂' };
 const SEG_NAME = { near: '父母→入首（近穴）', mid: '少祖→父母', far: '太祖→少祖' };
-const SHOW_KEYS = { z: '海拔 m', km: '距穴 km', level: '幹枝', order: '分級', range: '山脈', cat: '類別', grad_pct: '坡降 %', n_turn: '水轉數', n_fast: '急流段數', n_slow: '緩流段數', valley_m: '谷寬 m', wrap: '包角 °', side: '側', layer: '層', dist_m: '離穴 m', crest_z: '脊頂 m', road: '道路', drive_note: '開車', walk_m: '步行 m', climb_m: '爬升 m', note: '備註' };
+const SHOW_KEYS = { z: '海拔 m', km: '距穴 km', level: '幹枝', order: '分級', range: '山脈', cat: '類別', grad_pct: '坡降 %', n_turn: '水轉數', n_fast: '急流段數', n_slow: '緩流段數', valley_m: '谷寬 m', wrap: '包角 °', side: '側', layer: '層', dist_m: '離穴 m', crest_z: '脊頂 m', road: '道路', drive_note: '開車', walk_m: '步行 m', road_m: '有路 m', offroad_m: '無路 m', last_offroad_m: '最後無路 m', length_m: '長度 m', climb_m: '爬升 m', note: '備註' };
 map.on('click', (e) => {
   if (curPanel === 'pAim') return;
   if (map.queryRenderedFeatures(e.point, { layers: ['site-pt'] }).length) return;
   const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-  const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'sel-walk', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
+  const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'sel-offroad', 'sel-road', 'sel-walk', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
   if (!f) return;
   const p = f.properties, sel = String(p.site) === S.selSite;
   if (!sel && f.layer.id.startsWith('ov-')) { const i = S.sites.findIndex((s) => String(s['名次']) === String(p.site)); if (i >= 0) { goSite(i); return; } }
@@ -140,7 +142,7 @@ $('#exag').oninput = (e) => { $('#exagV').textContent = e.target.value + '×'; i
 $('#tShade').onchange = (e) => vis('shade', e.target.checked);
 $('#tContour').onchange = (e) => { vis('ct-line', e.target.checked); vis('ct-lbl', e.target.checked); };
 $('#tHydro').onchange = (e) => vis('hydro', e.target.checked);
-const DR_LAYERS = ['ov-dragon', 'ov-water', 'sel-slow', 'sel-water-case', 'sel-dragon-case', 'sel-water', 'sel-fast', 'sel-wrap', 'sel-arrow', 'sel-sand', 'sel-dragon', 'sel-pts', 'sel-walk-case', 'sel-walk'];
+const DR_LAYERS = ['ov-dragon', 'ov-water', 'sel-slow', 'sel-water-case', 'sel-dragon-case', 'sel-water', 'sel-fast', 'sel-wrap', 'sel-arrow', 'sel-sand', 'sel-dragon', 'sel-pts', 'sel-walk-case', 'sel-walk', 'sel-road', 'sel-offroad'];
 $('#tDragon').onchange = (e) => { for (const id of DR_LAYERS) vis(id, e.target.checked); };
 $('#b2d').onclick = () => map.easeTo({ pitch: 0 });
 $('#b3d').onclick = () => map.easeTo({ pitch: 60 });
@@ -352,7 +354,7 @@ function roleOf(name, kind, gt) {
   const n = String(name || '');
   if (kind === 'sand' || /青龍|白虎|案山|朝山|砂/.test(n)) return 'sand';
   if (kind === 'sight') return 'sight';
-  if (kind === 'access' || /下車點|步行路線|停車/.test(n)) return gt === 'Point' ? 'park' : 'walk';
+  if (kind === 'access' || /下車點|步行路線|停車|有路段|越野段/.test(n)) return gt === 'Point' ? 'park' : /無路|越野/.test(n) ? 'offroad' : /有路段/.test(n) ? 'road' : 'walk';
   if (gt !== 'Point') {
     if (/急流/.test(n)) return 'fast'; if (/緩流/.test(n)) return 'slow'; if (/環抱/.test(n)) return 'wrap';
     if (kind === 'water' || WATER_RE.test(n)) return 'water';
@@ -365,7 +367,7 @@ function roleOf(name, kind, gt) {
 function normFeature(geom, name, props) {
   props = props || {};
   const txt = [name, props.kind, props.type, props['類別'], props.role, props.name].filter(Boolean).join(' ');
-  const kind = ['water', 'mtn', 'sand', 'access', 'sight'].includes(props.kind) ? props.kind : /下車點|步行路線/.test(txt) ? 'access' : kindOf(txt);
+  const kind = ['water', 'mtn', 'sand', 'access', 'sight'].includes(props.kind) ? props.kind : /下車點|步行路線|有路段|越野段/.test(txt) ? 'access' : kindOf(txt);
   const label = String(name || props.name || props.label || '');
   return { type: 'Feature', geometry: geom, properties: { ...props, kind, site: siteKeyOf(name, props), label, r: roleOf(label, kind, geom.type) } };
 }
@@ -462,7 +464,7 @@ function drawDragons() {
   map.getSource('dragons')?.setData({ type: 'FeatureCollection', features: S.dragons });
   $('#dragonInfo').textContent = S.dragons.length ? `已載入龍脈 ${S.dragons.length} 筆（山龍 ${S.dragons.filter((f) => f.properties.kind === 'mtn').length}、水龍 ${S.dragons.filter((f) => f.properties.kind === 'water').length}、護砂 ${S.dragons.filter((f) => f.properties.kind === 'sand').length}）` : '尚無龍脈線。匯入含「來龍」「水路」線的 KML 或 GeoJSON 即可。';
 }
-const SEL = { 'sel-walk-case': ['walk'], 'sel-walk': ['walk'], 'sel-slow': ['slow'], 'sel-water-case': ['water'], 'sel-dragon-case': ['dragon'], 'sel-water': ['water'], 'sel-fast': ['fast'], 'sel-wrap': ['wrap'], 'sel-arrow': ['water', 'wrap'], 'sel-sand': ['sand'], 'sel-dragon': ['dragon'] };
+const SEL = { 'sel-walk-case': ['walk', 'road', 'offroad'], 'sel-walk': ['walk'], 'sel-road': ['road'], 'sel-offroad': ['offroad'], 'sel-slow': ['slow'], 'sel-water-case': ['water'], 'sel-dragon-case': ['dragon'], 'sel-water': ['water'], 'sel-fast': ['fast'], 'sel-wrap': ['wrap'], 'sel-arrow': ['water', 'wrap'], 'sel-sand': ['sand'], 'sel-dragon': ['dragon'] };
 function highlightSite(key) {
   const k = ['==', ['to-string', ['get', 'site']], key || '__none__'];
   for (const [id, roles] of Object.entries(SEL)) map.setFilter(id, ['all', k, ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'r'], ['literal', roles]]]);

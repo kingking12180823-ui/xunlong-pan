@@ -93,12 +93,22 @@ function renderNav() {
   $('#navStage').textContent = `#${site['名次']} ${site.name.replace(/^#\S+\s*/, '')}｜${st.stage}`;
   if (!nav.me) { $('#navDist').textContent = '定位中…'; $('#navSub').textContent = '請允許位置權限，到空曠處 GPS 較準。'; return; }
   let aim = st.t, extra = '';
-  if (st.t.name === '穴' && st.walk) { const w = walkAim(st.walk); aim = w.aim; extra = `\n離路線 ${Math.round(w.off)} m，路線剩 ${fmtD(w.rest)}`; }
+  if (st.t.name === '穴' && st.walk) {
+    const w = walkAim(st.walk); aim = w.aim; extra = `\n離路線 ${Math.round(w.off)} m，路線剩 ${fmtD(w.rest)}`;
+    // 目前在有路段還是無路越野段
+    const segs = siteFeats(site['名次']).filter((x) => x.properties.r === 'road' || x.properties.r === 'offroad');
+    let best = null, bd = 1e9;
+    for (const sg of segs) for (const c of sg.geometry.coordinates) { const d = dist(nav.me, { lat: c[1], lon: c[0] }); if (d < bd) { bd = d; best = sg; } }
+    if (best && bd < 80) extra += best.properties.r === 'road' ? '\n目前：有路段（綠實線）' : '\n目前：無路越野段（紅虛線），沿稜線自己開路';
+  }
+  const lo = st.walk?.properties?.last_offroad_m;
+  if (lo != null && +lo > 0) extra = `\n⚠ 最後 ${Math.round(+lo)} m 沒有路，要沿稜線自己開路` + extra;
+  else if (st.walk && lo != null) extra = '\n有路可到穴邊' + extra;
   const d = dist(nav.me, st.t), az = bearing(nav.me, aim);
   $('#navDist').textContent = fmtD(d);
   const dz = nav.me.alt != null && xueZ != null && st.t.name === '穴' ? `　高差 ${Math.round(xueZ - nav.me.alt) > 0 ? '+' : ''}${Math.round(xueZ - nav.me.alt)} m` : '';
   const hint = st.t.p ? `\n${[st.t.p.road, st.t.p.drive_note].filter(Boolean).join('，')}` : '';
-  $('#navSub').textContent = `往 ${az.toFixed(0)}°（${shanOf(az)}）${dz}　GPS ±${Math.round(nav.me.acc)} m${extra}${hint}${st.walk?.properties?.note ? '\n' + st.walk.properties.note : (!st.walk && st.t.name === '穴' ? '\n建議沿稜線走，避開谷底竹林陡坡' : '')}`;
+  $('#navSub').textContent = `往 ${az.toFixed(0)}°（${shanOf(az)}）${dz}　GPS ±${Math.round(nav.me.acc)} m${extra}${hint}${st.walk?.properties?.note ? '\n' + st.walk.properties.note.replace(/^最後\s*\d+\s*m\s*沒有路，要沿稜線自己開路/, '').replace(/^（/, '（').trim() : (!st.walk && st.t.name === '穴' ? '\n建議沿稜線走，避開谷底竹林陡坡' : '')}`;
   const hdg = nav.heading != null ? nav.heading : map.getBearing();
   $('#navPtr').style.transform = `rotate(${az - hdg}deg)`;
   if (d < 15 && st.t.name === '穴' && !nav.arrived) { nav.arrived = true; toast('已到穴場！可以開「反瞻」'); try { navigator.vibrate?.([200, 100, 200]); } catch {} }
