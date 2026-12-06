@@ -1,5 +1,5 @@
 // 尋龍盤 service worker：程式本體離線可用，地圖圖磚看過的會留快取（上限約 3000 張）
-const SHELL = 'xl-shell-v9', TILES = 'xl-tiles-v1';
+const SHELL = 'xl-shell-v10', TILES = 'xl-tiles-v1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'luopan.js', 'astro.js', 'field.js', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== TILES).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
