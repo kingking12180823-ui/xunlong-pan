@@ -92,7 +92,7 @@ function renderNav() {
   const site = curSite(); if (!site || !nav.on) return;
   const st = navTarget(site);
   const hasPark = !!siteFeats(site['名次']).find((x) => x.properties.r === 'park');
-  $('#nvGoogle').textContent = `Google 地圖${{ driving: '開車', 'two-wheeler': '騎機車', bicycling: '騎自行車', walking: '步行' }[nav.mode]}到${hasPark ? '下車點' : '穴旁'}`;
+  $('#nvGoogle').textContent = `Google 地圖${{ driving: '開車', 'two-wheeler': '騎機車', bicycling: '騎自行車', walking: '步行' }[nav.mode]}到下車點`;
   $('#nvGoogle').classList.toggle('on', st.stage.startsWith('先'));
   $('#navStage').textContent = `#${site['名次']} ${site.name.replace(/^#\S+\s*/, '')}｜${st.stage}`;
   if (!nav.me) { $('#navDist').textContent = '定位中…'; $('#navSub').textContent = '請允許位置權限，到空曠處 GPS 較準。'; return; }
@@ -165,7 +165,8 @@ document.querySelectorAll('#nvMode button').forEach((b) => { b.classList.toggle(
 $('#nvGoogle').onclick = () => {
   const site = curSite(); if (!site) return;
   const park = siteFeats(site['名次']).find((x) => x.properties.r === 'park');
-  const d = park ? park.geometry.coordinates : [site.lon, site.lat];
+  if (!park) { toast('這個穴沒有下車點資料，不交給 Google（避免送出穴位座標）'); return; }
+  const d = park.geometry.coordinates;
   const u = new URL('https://www.google.com/maps/dir/');
   u.searchParams.set('api', '1');
   if (nav.me) u.searchParams.set('origin', nav.me.lat.toFixed(6) + ',' + nav.me.lon.toFixed(6));
