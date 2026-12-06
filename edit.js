@@ -239,6 +239,7 @@ function renderCount() {
 }
 function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
 async function deliver(name, text, mime) {
+  if (window.XLNative) { const b64 = btoa(unescape(encodeURIComponent(text))); toast(window.XLNative.saveFile(name, mime, b64)); return; }
   const file = new File([text], name, { type: mime });
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();

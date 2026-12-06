@@ -8,12 +8,22 @@ const R = { watch: null, me: null, prev: null, hd: null, lock: null, cur: null, 
 const DIR8 = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'], REL8 = ['前方', '右前方', '右方', '右後方', '後方', '左後方', '左方', '左前方'];
 const fmt = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' 公里' : Math.round(d / 10) * 10 + ' 公尺');
 const keyOf = (s) => String(s['名次'] ?? s.name);
+const NATIVE = window.XLNative; // Android App：鎖螢幕也能提醒、原生語音
+function nativeSync() {
+  if (!NATIVE) return;
+  try {
+    if (!cfg.on) { NATIVE.nearStop(); return; }
+    const list = S.sites.filter((s) => isFinite(s.lat) && wanted(s)).map((s) => { const k = keyOf(s); const typ = s.type === '水口' ? '水口' : /^踏勘/.test(k) ? '你的踏勘點' : s.type === '觀察點' ? '觀察點' : '候選穴場';
+      return { k, n: s.name, t: typ, s: s['名次'] && !/^踏勘/.test(k) ? String(s['名次']).replace(/^大坑/, '大坑 ') + '號' : String(s.name).replace(/^#\S+\s*/, ''), x: [s['類別'], s['幹枝'], s['分數'] && s['分數'] + ' 分'].filter(Boolean).join('・'), lat: +s.lat, lon: +s.lon }; });
+    NATIVE.nearStart(JSON.stringify(list), cfg.dist, !!cfg.voice);
+  } catch {}
+}
 
 $('#nrOn').checked = cfg.on; $('#nrDist').value = String(cfg.dist); $('#nrWhich').value = cfg.which; $('#nrVoice').checked = cfg.voice;
 const saveCfg = () => store.set('near', cfg);
-$('#nrDist').onchange = () => { cfg.dist = +$('#nrDist').value; saveCfg(); check(); };
-$('#nrWhich').onchange = () => { cfg.which = $('#nrWhich').value; saveCfg(); check(); };
-$('#nrVoice').onchange = () => { cfg.voice = $('#nrVoice').checked; saveCfg(); if (cfg.voice) say('語音提醒已開啟'); };
+$('#nrDist').onchange = () => { cfg.dist = +$('#nrDist').value; saveCfg(); nativeSync(); check(); };
+$('#nrWhich').onchange = () => { cfg.which = $('#nrWhich').value; saveCfg(); nativeSync(); check(); };
+$('#nrVoice').onchange = () => { cfg.voice = $('#nrVoice').checked; saveCfg(); nativeSync(); if (cfg.voice) say('語音提醒已開啟'); };
 $('#nrOn').onchange = () => { cfg.on = $('#nrOn').checked; saveCfg(); cfg.on ? start(true) : stop(); };
 
 function wanted(s) {
@@ -31,14 +41,15 @@ async function start(fromTap) {
     if (cfg.voice) say('接近提醒已開啟');
   }
   if (R.watch == null) R.watch = navigator.geolocation.watchPosition(onPos, (e) => { $('#nrStat').textContent = '定位失敗：' + e.message; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
-  keepAwake(); chip('接近提醒：定位中…');
+  keepAwake(); chip('接近提醒：定位中…'); nativeSync();
+  if (NATIVE) $('#nrStat').textContent = 'Android App：鎖螢幕或切到別的 app 也會提醒（通知列會顯示「接近提醒執行中」）。';
 }
 function stop() {
   if (R.watch != null) navigator.geolocation.clearWatch(R.watch); R.watch = null;
-  try { R.lock?.release(); } catch {} R.lock = null;
+  try { R.lock?.release(); } catch {} R.lock = null; try { NATIVE?.keepAwake(false); } catch {} nativeSync();
   $('#nrChip').classList.add('hidden'); hideCard();
 }
-async function keepAwake() { try { if ('wakeLock' in navigator && !R.lock && document.visibilityState === 'visible') { R.lock = await navigator.wakeLock.request('screen'); R.lock.addEventListener('release', () => (R.lock = null)); } } catch {} }
+async function keepAwake() { if (NATIVE) { try { NATIVE.keepAwake(true); } catch {} return; } try { if ('wakeLock' in navigator && !R.lock && document.visibilityState === 'visible') { R.lock = await navigator.wakeLock.request('screen'); R.lock.addEventListener('release', () => (R.lock = null)); } } catch {} }
 document.addEventListener('visibilitychange', () => { if (cfg.on && document.visibilityState === 'visible') keepAwake(); });
 function chip(t) { const c = $('#nrChip'); c.textContent = t; c.classList.toggle('hidden', !cfg.on); }
 $('#nrChip').onclick = () => X.openPanel('pSites');
@@ -53,6 +64,7 @@ function onPos(p) {
 }
 function check() {
   if (!cfg.on || !R.me) return;
+  if (NATIVE) try { Object.assign(seen, JSON.parse(NATIVE.nearSeen() || '{}')); } catch {}
   const now = Date.now(), hits = []; let best = null;
   S.sites.forEach((s, i) => {
     if (!isFinite(s.lat) || !wanted(s)) return;
@@ -65,7 +77,7 @@ function check() {
   if (!hits.length) return;
   hits.sort((a, b) => a.d - b.d);
   if (!$('#navCard').classList.contains('hidden')) return; // 正在導航時不打斷
-  for (const h of hits) seen[keyOf(h.s)] = now;
+  for (const h of hits) { seen[keyOf(h.s)] = now; try { NATIVE?.nearMark(keyOf(h.s)); } catch {} }
   store.set('nearSeen', seen);
   R.queue = hits.slice(1).concat(R.queue);
   if (!R.cur) show(hits[0]); else R.queue.unshift(hits[0]);
@@ -99,6 +111,7 @@ function show(h) {
   }
 }
 function say(t) {
+  if (cfg.voice && NATIVE) { try { NATIVE.speak(t); } catch {} return; }
   if (!cfg.voice || !('speechSynthesis' in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = 1; speechSynthesis.speak(u); } catch {}
 }

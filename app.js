@@ -520,7 +520,7 @@ async function askPersist() { try { if (navigator.storage?.persist && !(await na
 async function storageInfo() {
   let t = `這支手機已存：穴位 ${S.sites.length} 處、龍脈等線 ${S.dragons.length} 筆。`;
   try { const p = await navigator.storage?.persisted?.(); t += p ? '已設為永久保存。' : '（瀏覽器未同意永久保存，空間不足時可能被清掉）'; } catch {}
-  if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone) t += '目前是主畫面 app。'; else t += '目前是瀏覽器；建議改用加到主畫面的 app（兩邊資料不相通）。';
+  if (window.XLNative) t += '目前是 Android App。'; else if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone) t += '目前是主畫面 app。'; else t += '目前是瀏覽器；建議改用加到主畫面的 app（兩邊資料不相通）。';
   const el = $('#storeInfo'); if (el) el.textContent = t;
 }
 if (!S.sites.length) idb.get('sites').then((v) => { if (Array.isArray(v) && v.length && !S.sites.length) { S.sites = v; store.set('sites', v); drawSites(); renderSiteList(); storageInfo(); } });

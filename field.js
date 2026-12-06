@@ -142,7 +142,7 @@ function locate(R, me) { // 投影到路線：回傳沿線距離與偏離距離
   }
   return best;
 }
-function sayNav(t) { try { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; speechSynthesis.speak(u); } catch {} }
+function sayNav(t) { if (window.XLNative) { try { window.XLNative.speak(t); } catch {} return; } try { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; speechSynthesis.speak(u); } catch {} }
 const spokenD = (m) => (m >= 1000 ? (m / 1000).toFixed(1).replace(/\.0$/, '') + ' 公里' : (m >= 100 ? Math.round(m / 50) * 50 : Math.round(m / 10) * 10) + ' 公尺');
 function drawRouteLine() { map.getSource('nav-route')?.setData({ type: 'FeatureCollection', features: RT.route ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: RT.route.line } }] : [] }); }
 function clearRoad() { RT.route = null; RT.to = null; RT.said = {}; $('#tbt').classList.add('hidden'); drawRouteLine(); }
@@ -269,7 +269,7 @@ $('#nvGoogle').onclick = () => {
   if (nav.me) u.searchParams.set('origin', nav.me.lat.toFixed(6) + ',' + nav.me.lon.toFixed(6));
   u.searchParams.set('destination', (+d[1]).toFixed(6) + ',' + (+d[0]).toFixed(6));
   u.searchParams.set('travelmode', nav.mode);
-  window.open(u.toString(), '_blank');
+  if (window.XLNative) window.XLNative.openExternal(u.toString()); else window.open(u.toString(), '_blank');
   toast('到了下車點再回到這裡，沿綠線、紅虛線走到穴');
 };
 $('#nvLook').onclick = () => startLook();
