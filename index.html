@@ -50,15 +50,30 @@
         <option value="emap">國土測繪 臺灣通用電子地圖</option>
         <option value="none">無底圖（只看地形）</option>
       </select></label>
+    <label class="row"><input type="checkbox" id="tFade" checked><span>底圖淡化（標註更清楚）</span></label>
     <label class="row"><input type="checkbox" id="t3d" checked><span>立體地形</span></label>
     <label class="row"><span>垂直誇張</span><input type="range" id="exag" min="1" max="3" step="0.1" value="1.5"><b id="exagV">1.5×</b></label>
     <label class="row"><input type="checkbox" id="tShade" checked><span>山體陰影</span></label>
     <label class="row"><input type="checkbox" id="tContour" checked><span>等高線（依縮放 10–200 m）</span></label>
     <label class="row"><input type="checkbox" id="tHydro"><span>河川水系加強（Esri Hydro）</span></label>
     <label class="row"><input type="checkbox" id="tDragon" checked><span>龍脈（<b style="color:#e0533f">紅＝山龍</b>、<b style="color:#3b9cff">藍＝水龍</b>）</span></label>
-    <p class="note">圖例：<span class="dot" style="background:#b8322a;outline:2px solid #ffe7a8"></span>Claude 算出的候選穴（青綠＝平洋龍）　<span style="display:inline-block;width:11px;height:11px;background:#6b3fb3;transform:rotate(45deg);outline:2px solid #fff;margin:0 4px"></span>觀察點（如大坑甲），不是穴　<span style="color:#f2b705">★</span>你的 Google 星號點（金＝穴場、藍＝水口、灰＝其他／未標名）</p>
+    <div class="legend"><b>圖例</b>
+      <div><i class="lg lg-site"></i>穴場（高山龍）　<i class="lg lg-py"></i>穴場（平洋龍）</div>
+      <div><i class="lg lg-xia"></i>過峽　<i class="lg lg-fumu"></i>父母山　<i class="lg lg-kou"></i>水口</div>
+      <div><i class="lg lg-obs"></i>觀察點（不是穴）　<span style="color:#f2b705">★</span>你的 Google 星號點</div>
+      <div><span style="color:#c0392b">━</span> 來龍　<span style="color:#1f6fd1">━</span> 水龍　<span style="color:#ffd54a">┅</span> 視線</div></div>
     <div class="btns"><button id="b2d">俯視（對盤用）</button><button id="b3d">傾斜 60°</button><button id="bLoc">我的位置</button></div>
     <p class="note">地形：AWS Terrain Tiles（含 SRTM／GMTED 等，約 30 m）。內政部 20 m DTM 下一版改成自有圖磚。</p>
+  </div>
+
+  <div class="panel" id="pGo" data-t="導航（比照 Google 地圖）">
+    <div class="row"><input type="search" id="goQ" placeholder="地址、地名，或貼座標／Google 地圖連結" enterkeyhint="search"><button id="goSearch" class="small">搜尋</button></div>
+    <p class="note">也可以在地圖上<b>長按</b>任一點 →「導航到這裡」。</p>
+    <div class="btns seg" id="goMode"><button data-m="driving">開車</button><button data-m="two-wheeler">機車</button><button data-m="bicycling">自行車</button><button data-m="walking">步行</button></div>
+    <label class="row"><input type="checkbox" id="goAlertOn" checked><small class="note" style="margin:0">沿途提醒：前方 1 km 有兩路交會穴場或你的踏勘點時，一聲短音＋一行小字</small></label>
+    <div id="goRes"></div>
+    <div id="goRecent"></div>
+    <p class="note">地址搜尋：OpenStreetMap Nominatim／Photon；路線：OSRM（開放路網，無即時路況）。</p>
   </div>
 
   <div class="panel" id="pLuopan" data-t="綜合羅盤">
@@ -161,6 +176,16 @@
   <div class="btns"><button id="nvFollow" class="on">跟隨我</button><button id="nvOff">下載離線地圖</button><button id="nvLook">反瞻</button><button id="nvEnd">結束</button></div>
 </section>
 
+<!-- 一般導航 -->
+<section id="goCard" class="hidden">
+  <div class="goTop"><div id="goArrow">↑</div><div class="goTxt"><div id="goMain"></div><div id="goSub"></div></div></div>
+  <div id="goTo"></div>
+  <button id="goAlongBtn" class="small"></button>
+  <div id="goAlongList" class="hidden"></div>
+  <div class="btns"><button id="goGoogle" class="small">Google 地圖</button><button id="goEnd" class="small">結束導航</button></div>
+</section>
+<div id="goAlert" class="hidden"><span id="goAlertTxt"></span><button id="goAlertSee" class="small">看</button><button id="goAlertX" class="small">×</button></div>
+
 <!-- 踏勘：反瞻 -->
 <section id="lookView" class="hidden">
   <video id="cam" playsinline muted autoplay></video>
@@ -183,7 +208,10 @@
 <script src="luopan.js"></script>
 <script src="astro.js"></script>
 <script src="app.js"></script>
+<script src="follow.js"></script>
 <script src="field.js"></script>
+<script src="go.js"></script>
+<script src="peaks.js"></script>
 <script src="edit.js"></script>
 <script src="near.js"></script>
 </body>
