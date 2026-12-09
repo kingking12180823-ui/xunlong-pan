@@ -20,14 +20,17 @@ paintMode();
 $('#goAlertOn').checked = G.cfgAlert; $('#goAlertOn').onchange = (e) => { G.cfgAlert = e.target.checked; store.set('goAlert', G.cfgAlert); };
 
 // ---- 搜尋 ----
+// 地址搜尋：ArcGIS（台灣門牌最準，依目前位置補縣市）＋ OpenStreetMap 同時查，每個最多等 8 秒
+const tfetch = (u, ms = 8000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(u, { signal: ac.signal }).then((r) => { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
 async function geocode(q) {
   const c = FL()?.me || S.me || { lat: map.getCenter().lat, lon: map.getCenter().lng };
-  const tries = [
-    async () => { const u = new URL('https://nominatim.openstreetmap.org/search'); Object.entries({ q, format: 'jsonv2', countrycodes: 'tw', 'accept-language': 'zh-TW', limit: 8 }).forEach(([k, v]) => u.searchParams.set(k, v)); const j = await (await fetch(u)).json(); return j.map((r) => ({ name: r.name || r.display_name.split(',')[0], addr: r.display_name, lat: +r.lat, lon: +r.lon })); },
-    async () => { const u = new URL('https://photon.komoot.io/api/'); Object.entries({ q, limit: 8, lat: c.lat.toFixed(2), lon: c.lon.toFixed(2) }).forEach(([k, v]) => u.searchParams.set(k, v)); const j = await (await fetch(u)).json(); return j.features.filter((f) => f.properties.countrycode === 'TW').map((f) => ({ name: f.properties.name || '', addr: [f.properties.city, f.properties.district, f.properties.street, f.properties.housenumber].filter(Boolean).join(' '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })); },
-  ];
-  for (const t of tries) { try { const r = await t(); if (r.length) return r; } catch {} }
-  return [];
+  const arc = async () => { const u = new URL('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates'); Object.entries({ f: 'json', SingleLine: q, countryCode: 'TWN', maxLocations: 8, location: c.lon.toFixed(2) + ',' + c.lat.toFixed(2), outFields: 'PlaceName,Addr_type', langCode: 'ZH' }).forEach(([k, v]) => u.searchParams.set(k, v)); const j = await tfetch(u); return (j.candidates || []).filter((x) => x.score >= 75).map((x) => ({ name: x.attributes?.PlaceName || x.address.split(',')[0], addr: x.address, lat: x.location.y, lon: x.location.x })); };
+  const osm = async () => { const u = new URL('https://nominatim.openstreetmap.org/search'); Object.entries({ q, format: 'jsonv2', countrycodes: 'tw', 'accept-language': 'zh-TW', limit: 5 }).forEach(([k, v]) => u.searchParams.set(k, v)); const j = await tfetch(u); return j.map((r) => ({ name: r.name || r.display_name.split(',')[0], addr: r.display_name, lat: +r.lat, lon: +r.lon })); };
+  const rs = await Promise.allSettled([arc(), osm()]);
+  const out = [];
+  for (const r of rs) if (r.status === 'fulfilled') for (const x of r.value) if (isFinite(x.lat) && !out.some((o) => dist(o, x) < 40)) out.push(x);
+  if (!out.length && rs.every((r) => r.status === 'rejected')) throw new Error('連不到地址搜尋服務（' + rs.map((r) => r.reason?.name === 'AbortError' ? '逾時' : r.reason?.message || '失敗').join('、') + '）');
+  return out;
 }
 function parseCoord(t) {
   t = t.trim();
@@ -44,7 +47,8 @@ async function search() {
   if (c) { showResults([{ name: `座標 ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}`, addr: '', ...c }]); return; }
   if (/goo\.gl|maps\.app/.test(q)) { toast('短網址讀不到座標：請在 Google 地圖長按該點，複製座標貼上'); return; }
   $('#goRes').innerHTML = '<p class="note">搜尋中…</p>';
-  showResults(await geocode(q));
+  try { showResults(await geocode(q)); }
+  catch (e) { $('#goRes').innerHTML = `<p class="note">⚠ ${esc(e.message)}。請確認手機有網路，或在 Google 地圖長按該點、複製座標貼上。</p>`; }
 }
 function showResults(r) {
   const me = FL()?.me || S.me;
