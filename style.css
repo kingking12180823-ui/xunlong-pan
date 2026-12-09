@@ -141,19 +141,54 @@ input[type=text]{background:#120d0a;border:1px solid #5a4430;border-radius:8px;m
 .meMk .acc{fill:#1a73e8;fill-opacity:.15;stroke:#1a73e8;stroke-opacity:.35}
 .meMk .cone{fill:#1a73e8;fill-opacity:.32;display:none}.meMk.hasHdg .cone{display:block}
 
-/* 一般導航 */
-#goCard{position:fixed;left:8px;right:64px;top:calc(env(safe-area-inset-top) + 6px);z-index:8;background:#0b5a2af2;border-radius:14px;padding:8px 10px;color:#fff;box-shadow:0 4px 16px #0009}
-.goTop{display:flex;gap:10px;align-items:center}
-#goArrow{font-size:44px;line-height:1;min-width:48px;text-align:center}
-#goMain{font-size:20px;font-weight:bold;line-height:1.25}
-#goSub{font-size:13px;color:#d8f5df}
-#goTo{font-size:12px;color:#bfe8c9;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#goAlongBtn{width:100%;background:#ffffff22;border:1px solid #ffffff55;color:#fff;text-align:left;font-size:13px;min-height:32px}
-#goAlongList{max-height:32vh;overflow:auto;background:#1b1410f2;border-radius:8px;margin-top:6px;padding:0 6px}
-#goCard .btns{margin:6px 0 0;flex-wrap:nowrap}#goCard .btns button{flex:1 1 0;min-height:36px;background:#ffffff22;border-color:#ffffff55}
-#goAlert{position:fixed;left:8px;right:64px;top:calc(env(safe-area-inset-top) + 150px);z-index:9;display:flex;gap:6px;align-items:center;background:#fff;color:#111;border-left:6px solid #d6157a;border-radius:10px;padding:6px 8px;box-shadow:0 3px 12px #0008;font-size:14px}
-#goAlert span{flex:1}#goAlert small{color:#555}
-#goAlert button{background:#eee;color:#111;border:none;min-height:34px}
+#navCard .navMore{display:none}#navCard.more .navMore{display:block}
+#navCard #navSub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#navCard.more #navSub{display:block}
+#navCard #navArrow{width:58px;height:58px}#navCard #navDist{font-size:24px}
+/* 一般導航（Google 地圖式：頂一條、底一行，其他收起） */
+body.goOn #bar,body.goOn #top,body.goOn #goBtn,body.goOn #pkBtn,body.goOn #sheet,body.goOn #navCard,body.goOn #nearCard,body.goOn #nrChip,body.goOn .maplibregl-ctrl-top-right,body.goOn .maplibregl-ctrl-top-left{display:none!important}
+body.goNav #fBtn{top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px)}
+body.goNav #fResume{bottom:calc(env(safe-area-inset-bottom) + 132px)}
+body.goOn .maplibregl-ctrl-bottom-left,body.goOn .maplibregl-ctrl-bottom-right{display:none}
+#goTop{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:9;display:flex;align-items:center;gap:10px;background:#0b6e3a;color:#fff;border-radius:14px;padding:8px 12px;box-shadow:0 3px 12px #0008}
+#goArrow{font-size:40px;line-height:1;min-width:42px;text-align:center;font-weight:700}
+.gtx{flex:1;min-width:0}
+#goDist{font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#goMain{font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#goThen{position:absolute;left:10px;bottom:-30px;background:#08532b;color:#fff;border-radius:0 0 10px 10px;padding:3px 10px;font-size:15px;font-weight:700}
+#goResume{background:#fff;color:#0b6e3a;border:none;font-weight:700;min-height:40px;padding:0 10px;font-size:14px;flex:none}
+#goBar{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#fff;color:#202124;border-radius:16px 16px 0 0;box-shadow:0 -2px 12px #0006;padding:6px 8px calc(env(safe-area-inset-bottom) + 6px)}
+.gbRow{display:flex;align-items:center;gap:8px}
+.gbRow button{background:#f1f3f4;color:#202124;border:none;min-height:44px;border-radius:22px;padding:0 12px;font-size:14px;flex:none}
+#goEnd{width:44px;padding:0;font-size:20px;background:#fce8e6;color:#c5221f}
+#goOv{width:44px;padding:0;font-size:20px}
+#goAlongBtn{max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff3c4;font-weight:700}
+#goAlongBtn.dim{background:#f1f3f4;font-weight:400;color:#777}
+.gbMid{flex:1;text-align:center;line-height:1.2;min-width:0}
+#goEta{display:block;font-size:20px;color:#188038}
+#goRest{font-size:13px;color:#5f6368}
+#goAlongList{max-height:38vh;overflow:auto;margin:0 0 6px;border-bottom:1px solid #ddd}
+.gaRow{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #eee;font-size:14px}
+.gaRow span{flex:1;min-width:0}.gaRow small{color:#5f6368}
+.gaRow button{background:#1a73e8;color:#fff;border:none;min-height:36px;padding:0 14px;border-radius:18px}
+#goAlongList .note{color:#5f6368}
+i[class^="k-"]{display:inline-block;width:14px;height:14px;flex:none;border:2px solid #fff;box-shadow:0 0 0 1.5px #111;margin-right:4px;vertical-align:-2px}
+.k-site{background:#d6157a;border-radius:50%}.k-py{background:#0aa5a0;border-radius:50%}.k-star{background:#f2b705;border-radius:50%}
+.k-kou{background:#1d5fd1;transform:rotate(45deg)}.k-xia{background:#f2a900;clip-path:polygon(0 0,100% 0,50% 50%,100% 100%,0 100%,50% 50%)}
+#goAlert{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:9;display:flex;gap:6px;align-items:center;background:#fff;color:#111;border-left:6px solid #d6157a;border-radius:10px;padding:4px 6px 4px 10px;box-shadow:0 3px 12px #0008;font-size:14px}
+#goAlert span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#goAlert button{background:#eee;color:#111;border:none;min-height:34px}#goAlertGo{background:#1a73e8!important;color:#fff!important}
+body.goNav #goAlert:not(.hidden)~#fBtn{bottom:calc(env(safe-area-inset-bottom) + 120px)}
+#goPrev{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#fff;color:#202124;border-radius:16px 16px 0 0;box-shadow:0 -2px 12px #0006;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px)}
+.gpHead{display:flex;align-items:center;gap:8px}.gpHead b{flex:1;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gpX{background:#f1f3f4;color:#202124;border:none;width:40px;min-height:40px;padding:0;border-radius:50%}
+#gpInfo{font-size:20px;color:#188038;font-weight:700;margin-top:2px}
+#gpAlong{font-size:13px;color:#5f6368}
+#goPrev .btns{margin:8px 0 0}
+#goPrev button{background:#f1f3f4;color:#202124;border:none}
+#goPrev .seg button.on{background:#d2e3fc;color:#174ea6;font-weight:700}
+#gpStart{background:#1a73e8!important;color:#fff!important;font-weight:700;flex:2}
+.meMk .arw{display:none;fill:#1a73e8;stroke:#fff;stroke-width:3;stroke-linejoin:round}
+.meMk.nav .arw{display:block}.meMk.nav .dot,.meMk.nav .cone,.meMk.nav .acc{display:none}
 
 /* 山名視線 */
 #pkInfo{position:fixed;left:8px;right:64px;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:7;background:#1b1410ee;border:1px solid #ffd54a;border-radius:12px;padding:6px 10px;font-size:13.5px}

@@ -69,7 +69,7 @@
   <div class="panel" id="pGo" data-t="導航（比照 Google 地圖）">
     <div class="row"><input type="search" id="goQ" placeholder="地址、地名，或貼座標／Google 地圖連結" enterkeyhint="search"><button id="goSearch" class="small">搜尋</button></div>
     <p class="note">也可以在地圖上<b>長按</b>任一點 →「導航到這裡」。</p>
-    <div class="btns seg" id="goMode"><button data-m="driving">開車</button><button data-m="two-wheeler">機車</button><button data-m="bicycling">自行車</button><button data-m="walking">步行</button></div>
+    <div class="btns seg goModeSeg" id="goMode"><button data-m="driving">開車</button><button data-m="two-wheeler">機車</button><button data-m="bicycling">自行車</button><button data-m="walking">步行</button></div>
     <label class="row"><input type="checkbox" id="goAlertOn" checked><small class="note" style="margin:0">沿途提醒：前方 1 km 有兩路交會穴場或你的踏勘點時，一聲短音＋一行小字</small></label>
     <div id="goRes"></div>
     <div id="goRecent"></div>
@@ -171,20 +171,27 @@
     <svg id="navArrow" viewBox="-50 -50 100 100"><circle r="46" class="na-ring"/><path id="navPtr" d="M0,-40 L16,10 L0,2 L-16,10Z"/></svg>
     <div class="navTxt"><div id="navStage"></div><div id="navDist"></div><div id="navSub"></div></div>
   </div>
-  <div class="btns seg" id="nvMode"><button data-m="driving" class="on">開車</button><button data-m="two-wheeler">機車</button><button data-m="bicycling">自行車</button><button data-m="walking">步行</button></div>
-  <div class="btns"><button id="nvGoogle">改用 Google 地圖</button></div>
-  <div class="btns"><button id="nvFollow" class="on">跟隨我</button><button id="nvOff">下載離線地圖</button><button id="nvLook">反瞻</button><button id="nvEnd">結束</button></div>
+  <div class="navMore"><div class="btns seg" id="nvMode"><button data-m="driving" class="on">開車</button><button data-m="two-wheeler">機車</button><button data-m="bicycling">自行車</button><button data-m="walking">步行</button></div>
+  <div class="btns"><button id="nvGoogle">改用 Google 地圖</button><button id="nvOff">下載離線地圖</button></div></div>
+  <div class="btns"><button id="nvFollow" class="on">跟隨</button><button id="nvLook">反瞻</button><button id="nvMoreBtn">⋯</button><button id="nvEnd">結束</button></div>
 </section>
 
 <!-- 一般導航 -->
-<section id="goCard" class="hidden">
-  <div class="goTop"><div id="goArrow">↑</div><div class="goTxt"><div id="goMain"></div><div id="goSub"></div></div></div>
-  <div id="goTo"></div>
-  <button id="goAlongBtn" class="small"></button>
+<!-- 導航：頂部一條轉彎提示 -->
+<section id="goTop" class="hidden"><div id="goArrow">↑</div><div class="gtx"><div id="goDist"></div><div id="goMain"></div></div><div id="goThen" class="hidden"></div><button id="goResume" class="hidden">回原路線</button></section>
+<!-- 導航：底部一行時間距離 -->
+<section id="goBar" class="hidden">
   <div id="goAlongList" class="hidden"></div>
-  <div class="btns"><button id="goGoogle" class="small">Google 地圖</button><button id="goEnd" class="small">結束導航</button></div>
+  <div class="gbRow"><button id="goEnd" aria-label="結束導航">✕</button><div class="gbMid"><b id="goEta"></b><small id="goRest"></small></div><button id="goAlongBtn">沿途</button><button id="goOv" aria-label="全程">⤢</button></div>
 </section>
-<div id="goAlert" class="hidden"><span id="goAlertTxt"></span><button id="goAlertSee" class="small">看</button><button id="goAlertX" class="small">×</button></div>
+<div id="goAlert" class="hidden"><span id="goAlertTxt"></span><button id="goAlertGo" class="small">去</button><button id="goAlertX" class="small">×</button></div>
+<!-- 導航：出發前看全程 -->
+<section id="goPrev" class="hidden">
+  <div class="gpHead"><b id="gpName"></b><button id="gpX" aria-label="取消">✕</button></div>
+  <div id="gpInfo"></div><div id="gpAlong"></div>
+  <div class="btns seg goModeSeg"><button data-m="driving">開車</button><button data-m="two-wheeler">機車</button><button data-m="bicycling">自行車</button><button data-m="walking">步行</button></div>
+  <div class="btns"><button id="gpStart" class="on">▲ 開始</button><button id="gpGoogle">Google 地圖</button></div>
+</section>
 
 <!-- 踏勘：反瞻 -->
 <section id="lookView" class="hidden">
