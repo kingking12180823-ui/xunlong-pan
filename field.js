@@ -27,7 +27,7 @@ async function elevAt(lon, lat) {
 // ---------- 穴位資料 ----------
 function curSite() { return S.sites.find((s) => String(s['名次']) === String(S.selSite)) || null; }
 function siteFeats(key) { return S.dragons.filter((f) => String(f.properties.site) === String(key)); }
-const COL = { obs: '#c38cff', zu: '#8e1b10', fumu: '#e0533f', long: '#13a05a', hu: '#a77be6', an: '#c9b13a', kou: '#3b9cff', sun: '#ffcc33' };
+const COL = { peak: '#f5f5f5', obs: '#c38cff', zu: '#8e1b10', fumu: '#e0533f', long: '#13a05a', hu: '#a77be6', an: '#c9b13a', kou: '#3b9cff', sun: '#ffcc33' };
 // 反瞻目標
 function lookTargets(site) {
   const out = [], f = siteFeats(site['名次']), o = { lat: site.lat, lon: site.lon };
@@ -66,7 +66,7 @@ map.on('load', () => {
   map.addLayer({ id: 'nav-route-case', type: 'line', source: 'nav-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } });
   map.addLayer({ id: 'nav-route', type: 'line', source: 'nav-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a73e8', 'line-width': 6 } });
   map.addLayer({ id: 'me-line', type: 'line', source: 'me', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#ffcc33', 'line-width': 2.5, 'line-dasharray': [1, 1.5] } });
-  map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', filter: ['==', ['get', 't'], 'me'], paint: { 'circle-radius': 8, 'circle-color': '#1d8cff', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+  map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', filter: ['==', ['get', 't'], 'none'], paint: { 'circle-radius': 8, 'circle-color': '#1d8cff', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 });
 const MODE_VERB = () => ({ driving: '開車', 'two-wheeler': '騎機車', bicycling: '騎自行車', walking: '走路' }[nav.mode]);
 function navTarget(site) {
@@ -113,8 +113,8 @@ function instr(s, i, steps) {
     default: return `${mod || '轉彎'}${nm ? '，進入 ' + nm : ''}`;
   }
 }
-async function fetchRoute(from, to) {
-  const prof = PROF[nav.mode] || 'car', q = `${from.lon.toFixed(6)},${from.lat.toFixed(6)};${to.lon.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
+async function fetchRoute(from, to, mode) {
+  const prof = PROF[mode || nav.mode] || 'car', q = `${from.lon.toFixed(6)},${from.lat.toFixed(6)};${to.lon.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
   const urls = [`https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${q}`];
   if (prof === 'car') urls.push(`https://router.project-osrm.org/route/v1/driving/${q}`);
   for (const u of urls) {
@@ -154,7 +154,7 @@ async function getRoute(to, why) {
   RT.fail = 0; RT.route = prepRoute(r); RT.to = to; RT.mode = nav.mode; RT.said = {}; RT.off = 0; drawRouteLine();
   const first = RT.route.steps[1] ? instr(RT.route.steps[1], 1) : '';
   sayNav(why === 'reroute' ? '已重新規劃路線。' : `開始導航，到下車點 ${spokenD(RT.route.total)}，大約 ${Math.max(1, Math.round(RT.route.dur / 60))} 分鐘。${RT.route.steps.length > 1 ? spokenD(RT.route.stepAt[1]) + '後，' + first : ''}`);
-  if (why !== 'reroute' && nav.follow) map.fitBounds(RT.route.line.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(RT.route.line[0], RT.route.line[0])), { padding: { top: 260, bottom: 120, left: 40, right: 70 }, duration: 800 });
+  if (false) map.fitBounds(RT.route.line.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(RT.route.line[0], RT.route.line[0])), { padding: { top: 260, bottom: 120, left: 40, right: 70 }, duration: 800 });
 }
 // 每次定位更新時呼叫：有路段才用；接近下車點（150 m）就交回原本的步行引導
 function roadNav(st) {
@@ -222,7 +222,7 @@ function onPos(p) {
   else if (RT.prev && dist(RT.prev, nav.me) > 15) RT.course = bearing(RT.prev, nav.me);
   if (!RT.prev || dist(RT.prev, nav.me) > 15) RT.prev = nav.me;
   // 跟隨：有道路路線時像車用導航，地圖轉成行進方向朝上、斜視
-  if (nav.follow) map.easeTo(RT.route && RT.course != null ? { center: [nav.me.lon, nav.me.lat], bearing: RT.course, pitch: 50, zoom: Math.max(map.getZoom(), nav.mode === 'walking' ? 17 : 15.5), offset: [0, 120], duration: 800 } : { center: [nav.me.lon, nav.me.lat], duration: 600 });
+  // 地圖跟隨交給 follow.js（行進方向朝上、拉地圖暫停、10 秒自動回來）
   renderNav();
 }
 function navHeading(ev) {
@@ -243,6 +243,7 @@ function onOri(ev) { navHeading(ev); lookOri(ev); }
 async function startNav() {
   const site = curSite(); if (!site) { toast('請先在「穴位」選一個穴'); return; }
   X.closePanel(); nav.on = true; nav.arrived = false; $('#navCard').classList.remove('hidden');
+  window.Follow?.set('heading', true); $('#nvFollow').classList.add('on');
   xueZ = null; elevAt(site.lon, site.lat).then((z) => { xueZ = z; renderNav(); });
   if (!nav.me && S.me) nav.me = { ...S.me }; // 先用地圖藍點的位置，不用等 GPS 第一筆
   askOrientation();
@@ -255,7 +256,7 @@ function endNav() {
   if (nav.watch != null) { navigator.geolocation.clearWatch(nav.watch); nav.watch = null; }
   map.getSource('me')?.setData({ type: 'FeatureCollection', features: [] });
 }
-$('#nvFollow').onclick = () => { nav.follow = !nav.follow; $('#nvFollow').classList.toggle('on', nav.follow); };
+$('#nvFollow').onclick = () => { const on = window.Follow?.mode !== 'heading'; window.Follow?.set(on ? 'heading' : 'center'); $('#nvFollow').classList.toggle('on', on); };
 $('#nvEnd').onclick = endNav;
 document.querySelectorAll('#nvMode button').forEach((b) => { b.classList.toggle('on', b.dataset.m === nav.mode); b.onclick = () => { nav.mode = b.dataset.m; X.store.set('navMode', nav.mode); document.querySelectorAll('#nvMode button').forEach((x) => x.classList.toggle('on', x === b)); renderNav(); }; });
 // 有路段交給 Google 地圖：從目前位置到下車點（沒有下車點就到穴旁），只在按下時才送出座標
@@ -274,7 +275,7 @@ $('#nvGoogle').onclick = () => {
 };
 $('#nvLook').onclick = () => startLook();
 $('#bNav').onclick = startNav;
-map.on('dragstart', () => { if (nav.on && nav.follow) { nav.follow = false; $('#nvFollow').classList.remove('on'); } });
+
 
 // ---------- 離線地圖：穴場周圍 ±2.5 km、z12–16 ----------
 const BASE_URLS = {
@@ -328,6 +329,7 @@ async function startLook() {
   lk.o = { lat: site.lat, lon: site.lon, name: site.name };
   if (nav.me && dist(nav.me, lk.o) < 60) lk.o = { ...nav.me, name: '我的位置' }; // 已在穴上就用 GPS
   lk.targets = lookTargets(site);
+  try { const pk = await window.Peaks?.near({ lat: site.lat, lon: site.lon }, 20000, 30); for (const p of pk || []) if (!lk.targets.some((t) => t.name === p.n)) lk.targets.push({ name: p.n, lat: p.lat, lon: p.lon, d: p.d, az: bearing({ lat: site.lat, lon: site.lon }, p), grp: 'peak', z: p.z, el: undefined }); } catch {}
   $('#lkHead').textContent = '計算仰角中…';
   lk.oz = (await elevAt(lk.o.lon, lk.o.lat)) ?? 0;
   await Promise.all(lk.targets.map(async (t) => { if (t.z == null && t.el === undefined) t.z = await elevAt(t.lon, t.lat); }));
@@ -457,5 +459,5 @@ $('#lkNow').onclick = () => { lk.when = null; $('#lkWhen').value = ''; };
 $('#lkFov').oninput = (e) => { $('#lkFovV').textContent = e.target.value + '°'; };
 $('#bLook').onclick = startLook;
 
-window.Field = { nav: startNav, look: startLook, elevAt, lookTargets };
+window.Field = { nav: startNav, look: startLook, elevAt, lookTargets, fetchRoute, prepRoute, locate, instr, roadName, sayNav, spokenD, fmtD, ARW, get navOn() { return nav.on; } };
 }

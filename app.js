@@ -46,8 +46,8 @@ for (const [k, b] of Object.entries(BASES)) {
 layers.push(
   { id: 'shade', type: 'hillshade', source: 'dem2', paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#3b2a1c' } },
   { id: 'hydro', type: 'raster', source: 'hydro', layout: { visibility: 'none' } },
-  { id: 'ct-line', type: 'line', source: 'contours', 'source-layer': 'contours', paint: { 'line-color': '#6b3a12', 'line-opacity': ['match', ['get', 'level'], 1, 0.85, 0.45], 'line-width': ['match', ['get', 'level'], 1, 1.4, 0.6] } },
-  { id: 'ct-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', filter: ['>', ['get', 'level'], 0], layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], ''], 'text-size': 11, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#5a2e0c', 'text-halo-color': '#f3e6c4', 'text-halo-width': 1.4 } },
+  { id: 'ct-line', type: 'line', source: 'contours', 'source-layer': 'contours', paint: { 'line-color': '#6e6253', 'line-opacity': ['match', ['get', 'level'], 1, 0.85, 0.45], 'line-width': ['match', ['get', 'level'], 1, 1.4, 0.6] } },
+  { id: 'ct-lbl', type: 'symbol', source: 'contours', 'source-layer': 'contours', filter: ['>', ['get', 'level'], 0], layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], ''], 'text-size': 11, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#4d443a', 'text-halo-color': '#f3efe6', 'text-halo-width': 1.4 } },
   // ── 龍脈總覽（全部穴位，細線）──
   { id: 'ov-dragon', type: 'line', source: 'dragons', minzoom: 10, filter: ['==', ['get', 'r'], 'dragon'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#b0702a', ['match', ['get', 'level'], '幹龍', '#7a1208', '大枝龍', '#c0392b', '小枝龍', '#e8735f', '#c0392b']], 'line-width': 1.4, 'line-opacity': 0.55 } },
   { id: 'ov-water', type: 'line', source: 'dragons', minzoom: 10, filter: ['any', ['==', ['get', 'r'], 'water'], ['==', ['get', 'r'], 'wrap']], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', '#1f6fd1'], 'line-width': 1.4, 'line-opacity': 0.55 } },
@@ -67,7 +67,10 @@ layers.push(
   { id: 'sel-offroad', type: 'line', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#e0251b', 'line-width': 5, 'line-dasharray': [1.4, 1] } },
   { id: 'sel-pts', type: 'symbol', source: 'dragons', filter: ['==', ['get', 'site'], '__none__'], layout: { 'icon-image': ['concat', 'i-', ['get', 'r']], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['match', ['get', 'r'], 'xue', 9, 'kou', 8, 'xia', 7, 1] } },
   { id: 'aim-line', type: 'line', source: 'aims', paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [2, 1] } },
-  { id: 'site-pt', type: 'circle', source: 'sites', filter: ['all', ['!=', ['get', 'obs'], true], ['!=', ['get', 'star'], true]], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 10, 5, 13, 9], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2], 'circle-color': ['case', ['==', ['get', 'cat'], '平洋龍'], '#0aa5a0', ['==', ['get', 'cat'], '水口'], '#1d5fd1', '#b8322a'], 'circle-stroke-color': '#ffe7a8' } },
+  // ── 全覽：過峽（橙沙漏）、父母山（紫三角）、水口（藍菱形）不用先點穴就看得到 ──
+  { id: 'ov-pts', type: 'symbol', source: 'dragons', minzoom: 11, filter: ['all', ['==', ['geometry-type'], 'Point'], ['in', ['get', 'r'], ['literal', ['xia', 'fumu', 'kou']]]], layout: { 'icon-image': ['concat', 'i-', ['get', 'r']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9], 'icon-allow-overlap': false, 'symbol-sort-key': ['match', ['get', 'r'], 'kou', 1, 'xia', 2, 3] } },
+  // ── 穴場：洋紅圓（高山龍）、青綠圓（平洋龍）、藍菱形（水口）；都有白邊黑框 ──
+  { id: 'site-pt', type: 'symbol', source: 'sites', filter: ['all', ['!=', ['get', 'obs'], true], ['!=', ['get', 'star'], true]], layout: { 'icon-image': ['case', ['==', ['get', 'cat'], '平洋龍'], 'i-site-py', ['==', ['get', 'cat'], '水口'], 'i-kou', 'i-site'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.35, 10, 0.6, 13, 0.95], 'icon-allow-overlap': true, 'symbol-sort-key': ['-', 0, ['coalesce', ['to-number', ['get', 'score']], 0]] } },
   { id: 'site-star', type: 'symbol', source: 'sites', filter: ['==', ['get', 'star'], true], layout: { 'icon-image': ['concat', 'i-star-', ['get', 'sc']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 13, 0.95] } },
   { id: 'site-obs', type: 'symbol', source: 'sites', filter: ['==', ['get', 'obs'], true], layout: { 'icon-image': 'i-obs', 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 13, 1] } },
   { id: 'site-lbl', type: 'symbol', source: 'sites', minzoom: 11, layout: { 'text-field': ['get', 'short'], 'text-size': 13, 'text-offset': [0, 1.3], 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } },
@@ -81,14 +84,17 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 // 像 Google 地圖：藍點持續跟著移動、顯示朝向；按一下跟隨、拖地圖就停止跟隨（藍點照樣動）
-const geo = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true, maximumAge: 2000 }, trackUserLocation: true, showUserHeading: true, showAccuracyCircle: true, fitBoundsOptions: { maxZoom: 16 } });
-map.addControl(geo, 'top-right');
-geo.on('geolocate', (p) => { S.me = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; });
+// 我的位置、跟隨與行進方向朝上：見 follow.js（右側圓鈕）
 // 曾允許定位的話，開 app 就自動開始顯示自己的位置
-map.on('load', () => { try { navigator.permissions?.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') geo.trigger(); }).catch(() => {}); } catch {} });
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
 function setBase(k) { for (const b of Object.keys(BASES)) map.setLayoutProperty('b_' + b, 'visibility', b === k ? 'visible' : 'none'); store.set('base', k); }
+// 底圖淡化：底圖退成淡灰、山影改中性灰，標註保持全彩
+function setFade(on) {
+  for (const b of Object.keys(BASES)) { map.setPaintProperty('b_' + b, 'raster-saturation', on ? -0.75 : 0); map.setPaintProperty('b_' + b, 'raster-brightness-min', on ? 0.22 : 0); map.setPaintProperty('b_' + b, 'raster-contrast', on ? -0.15 : 0); }
+  map.setPaintProperty('shade', 'hillshade-shadow-color', on ? '#4a4a4a' : '#3b2a1c'); map.setPaintProperty('shade', 'hillshade-exaggeration', on ? 0.35 : 0.45);
+  store.set('fade', on);
+}
 const vis = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 
 
@@ -96,22 +102,30 @@ const vis = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' :
 function starIcon(c, col) { c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 6 : 13.5, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(15 + r * Math.cos(a), 15.5 + r * Math.sin(a)); } c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
 const ICONS = {
   arrow: [26, 18, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineJoin = 'round'; c.beginPath(); c.moveTo(7, 3); c.lineTo(19, 9); c.lineTo(7, 15); c.stroke(); c.strokeStyle = '#1458c8'; c.lineWidth = 2.6; c.stroke(); }],
-  'i-xue': [30, 30, (c) => { ring(c, 15, 15, 12, '#fff', 4); ring(c, 15, 15, 12, '#d8a520', 2.5); dot(c, 15, 15, 6.5, '#f5c242', '#5a3b00'); }],
-  'i-kou': [34, 24, (c) => { for (const [x0, x1] of [[2, 14], [32, 20]]) { c.beginPath(); c.moveTo(x0, 21); c.lineTo(x1, 21); c.lineTo(x1, 3); c.closePath(); c.fillStyle = '#123f86'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); } }],
+  // 符號一律：白邊＋細黑外框，任何底圖上都跳出來。形狀＋顏色雙重區分。
+  'i-site': [28, 28, (c) => { halo(c, () => c.arc(14, 14, 10, 0, 7)); c.fillStyle = '#d6157a'; c.fill(); dot(c, 14, 14, 3.2, '#fff', '#fff'); }],
+  'i-site-py': [28, 28, (c) => { halo(c, () => c.arc(14, 14, 10, 0, 7)); c.fillStyle = '#0aa5a0'; c.fill(); dot(c, 14, 14, 3.2, '#fff', '#fff'); }],
+  'i-xue': [32, 32, (c) => { halo(c, () => c.arc(16, 16, 12, 0, 7)); c.fillStyle = '#d6157a'; c.fill(); ring(c, 16, 16, 7, '#fff', 2.5); dot(c, 16, 16, 3, '#fff', '#fff'); }],
+  'i-kou': [28, 28, (c) => { halo(c, () => { c.moveTo(14, 2.5); c.lineTo(25.5, 14); c.lineTo(14, 25.5); c.lineTo(2.5, 14); c.closePath(); }); c.fillStyle = '#1d5fd1'; c.fill(); }],
+  'i-peak': [16, 14, (c) => { c.beginPath(); c.moveTo(8, 1.5); c.lineTo(14.5, 12.5); c.lineTo(1.5, 12.5); c.closePath(); c.fillStyle = '#5b4a3a'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.fill(); c.stroke(); }],
+  'i-peak-hit': [26, 22, (c) => { halo(c, () => { c.moveTo(13, 2); c.lineTo(24, 20); c.lineTo(2, 20); c.closePath(); }); c.fillStyle = '#ffd54a'; c.fill(); }],
+  'i-ring': [40, 40, (c) => { ring(c, 20, 20, 16, '#000', 6); ring(c, 20, 20, 16, '#ffe14d', 4); }],
+  'i-dest': [30, 40, (c) => { halo(c, () => { c.moveTo(15, 38); c.bezierCurveTo(4, 24, 3, 18, 3, 14); c.arc(15, 14, 12, Math.PI, 0); c.bezierCurveTo(27, 18, 26, 24, 15, 38); c.closePath(); }); c.fillStyle = '#e8352b'; c.fill(); dot(c, 15, 14, 4.5, '#fff', '#fff'); }],
   'i-chu': [30, 22, (c) => { for (const [x0, x1] of [[2, 11], [28, 19]]) { c.beginPath(); c.moveTo(x0, 20); c.lineTo(x1, 20); c.lineTo(x1, 6); c.closePath(); c.fillStyle = '#5b8fd6'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); } c.beginPath(); c.moveTo(15, 3); c.lineTo(15, 17); c.strokeStyle = '#123f86'; c.lineWidth = 2.5; c.stroke(); c.beginPath(); c.moveTo(11, 13); c.lineTo(15, 18); c.lineTo(19, 13); c.stroke(); }],
   'i-park': [22, 22, (c) => { c.fillStyle = '#1d5fd1'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.roundRect(2, 2, 18, 18, 4); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('P', 11, 12); }],
   'i-star-g': [30, 30, (c) => starIcon(c, '#f2b705')], 'i-star-b': [30, 30, (c) => starIcon(c, '#1d5fd1')], 'i-star-w': [30, 30, (c) => starIcon(c, '#9a9a9a')],
   'i-obs': [30, 30, (c) => { c.fillStyle = '#6b3fb3'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(15, 2); c.lineTo(28, 15); c.lineTo(15, 28); c.lineTo(2, 15); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(7, 15); c.quadraticCurveTo(15, 7, 23, 15); c.quadraticCurveTo(15, 23, 7, 15); c.fillStyle = '#fff'; c.fill(); c.beginPath(); c.arc(15, 15, 3, 0, 7); c.fillStyle = '#6b3fb3'; c.fill(); }],
   'i-turn': [14, 14, (c) => dot(c, 7, 7, 4.5, '#2f8cff', '#fff')],
-  'i-xia': [22, 26, (c) => { c.beginPath(); c.moveTo(3, 3); c.lineTo(19, 3); c.lineTo(12.5, 13); c.lineTo(19, 23); c.lineTo(3, 23); c.lineTo(9.5, 13); c.closePath(); c.fillStyle = '#c0392b'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); }],
+  'i-xia': [24, 28, (c) => { halo(c, () => { c.moveTo(3, 3); c.lineTo(21, 3); c.lineTo(13.5, 14); c.lineTo(21, 25); c.lineTo(3, 25); c.lineTo(10.5, 14); c.closePath(); }); c.fillStyle = '#f2a900'; c.fill(); }],
   'i-die': [16, 14, (c) => tri(c, 8, 2, 13, 11, '#e8735f')],
   'i-fork': [22, 22, (c) => { c.lineCap = 'round'; for (const [w, col] of [[6, '#fff'], [3, '#7a1208']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(11, 20); c.lineTo(11, 11); c.lineTo(4, 3); c.moveTo(11, 11); c.lineTo(18, 3); c.stroke(); } }],
   'i-shou': [16, 16, (c) => dot(c, 8, 8, 5, '#e74c3c', '#fff')],
-  'i-fumu': [24, 20, (c) => tri(c, 12, 2, 20, 16, '#c0392b')],
+  'i-fumu': [26, 23, (c) => { halo(c, () => { c.moveTo(13, 2); c.lineTo(24, 21); c.lineTo(2, 21); c.closePath(); }); c.fillStyle = '#6a3fb5'; c.fill(); }],
   'i-shaozu': [30, 24, (c) => tri(c, 15, 2, 26, 20, '#8e1b10')],
   'i-taizu': [36, 30, (c) => { tri(c, 18, 2, 32, 26, '#4d0a04'); dot(c, 18, 18, 3.5, '#f5c242', '#4d0a04'); }],
   'i-gan': [20, 20, (c) => { c.beginPath(); c.moveTo(10, 2); c.lineTo(18, 10); c.lineTo(10, 18); c.lineTo(2, 10); c.closePath(); c.fillStyle = '#7a1208'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); }],
 };
+function halo(c, path) { c.beginPath(); path(); c.lineJoin = 'round'; c.strokeStyle = '#111'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.stroke(); }
 function dot(c, x, y, r, f, st) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); c.strokeStyle = st; c.lineWidth = 2; c.stroke(); }
 function ring(c, x, y, r, col, w) { c.beginPath(); c.arc(x, y, r, 0, 7); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
 function tri(c, x, y, w, h, f) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w / 2, y + h); c.lineTo(x - w / 2, y + h); c.closePath(); c.fillStyle = f; c.strokeStyle = '#fff'; c.lineWidth = 2; c.fill(); c.stroke(); }
@@ -129,10 +143,10 @@ map.on('click', (e) => {
   if (curPanel === 'pAim' || curPanel === 'pEdit') return;
   if (map.queryRenderedFeatures(e.point, { layers: ['site-pt', 'site-obs', 'site-star'] }).length) return;
   const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-  const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'sel-offroad', 'sel-road', 'sel-walk', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
+  const f = map.queryRenderedFeatures(box, { layers: ['sel-pts', 'ov-pts', 'sel-offroad', 'sel-road', 'sel-walk', 'sel-sand', 'sel-dragon', 'sel-wrap', 'sel-fast', 'sel-water', 'sel-slow', 'ov-dragon', 'ov-water'] })[0];
   if (!f) return;
   const p = f.properties, sel = String(p.site) === S.selSite;
-  if (!sel && f.layer.id.startsWith('ov-')) { const i = S.sites.findIndex((s) => String(s['名次']) === String(p.site)); if (i >= 0) { goSite(i); return; } }
+  if (!sel && (f.layer.id === 'ov-dragon' || f.layer.id === 'ov-water')) { const i = S.sites.findIndex((s) => String(s['名次']) === String(p.site)); if (i >= 0) { goSite(i); return; } }
   const title = f.geometry.type === 'Point' ? p.label : (ROLE_NAME[p.r] || p.label) + (p.seg ? '　' + SEG_NAME[p.seg] : '');
   const rows = Object.entries(SHOW_KEYS).filter(([k]) => p[k] != null && p[k] !== '').map(([k, n]) => `${esc(n)}：${esc(p[k])}`);
   new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(`<b>#${esc(p.site)} ${esc(title)}</b>${p.label && p.label !== title ? '<br><small>' + esc(p.label) + '</small>' : ''}${rows.length ? '<br>' + rows.join('<br>') : ''}`).addTo(map);
@@ -140,22 +154,24 @@ map.on('click', (e) => {
 
 map.on('load', () => {
   const b = store.get('base', 'topo'); $('#base').value = b; setBase(b);
+  const fd = store.get('fade', true); $('#tFade').checked = fd; setFade(fd);
   S.mapReady = true; drawSites(); drawDragons(); updateAll();
 });
 map.on('move', () => { updateOverlay(); updateTop(); });
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }); });
 
 $('#base').onchange = (e) => setBase(e.target.value);
+$('#tFade').onchange = (e) => setFade(e.target.checked);
 $('#t3d').onchange = (e) => map.setTerrain(e.target.checked ? { source: 'dem', exaggeration: +$('#exag').value } : null);
 $('#exag').oninput = (e) => { $('#exagV').textContent = e.target.value + '×'; if ($('#t3d').checked) map.setTerrain({ source: 'dem', exaggeration: +e.target.value }); };
 $('#tShade').onchange = (e) => vis('shade', e.target.checked);
 $('#tContour').onchange = (e) => { vis('ct-line', e.target.checked); vis('ct-lbl', e.target.checked); };
 $('#tHydro').onchange = (e) => vis('hydro', e.target.checked);
-const DR_LAYERS = ['ov-dragon', 'ov-water', 'sel-slow', 'sel-water-case', 'sel-dragon-case', 'sel-water', 'sel-fast', 'sel-wrap', 'sel-arrow', 'sel-sand', 'sel-dragon', 'sel-pts', 'sel-walk-case', 'sel-walk', 'sel-road', 'sel-offroad'];
+const DR_LAYERS = ['ov-dragon', 'ov-water', 'ov-pts', 'sel-slow', 'sel-water-case', 'sel-dragon-case', 'sel-water', 'sel-fast', 'sel-wrap', 'sel-arrow', 'sel-sand', 'sel-dragon', 'sel-pts', 'sel-walk-case', 'sel-walk', 'sel-road', 'sel-offroad'];
 $('#tDragon').onchange = (e) => { for (const id of DR_LAYERS) vis(id, e.target.checked); };
 $('#b2d').onclick = () => map.easeTo({ pitch: 0 });
 $('#b3d').onclick = () => map.easeTo({ pitch: 60 });
-$('#bLoc').onclick = () => geo.trigger();
+$('#bLoc').onclick = () => window.Follow?.locateOnce();
 
 // ---------- 面板 ----------
 let curPanel = null;
@@ -166,7 +182,7 @@ function openPanel(id) {
   document.querySelectorAll('#bar button').forEach((b) => b.classList.toggle('on', b.dataset.p === id));
   $('#sheetTitle').textContent = $('#' + id).dataset.t; $('#sheet').classList.remove('hidden');
   if (id === 'pSky') renderSky(); if (id === 'pSites') renderSiteList();
-  window.XL?.panelHook?.(curPanel);
+  window.XL?.panelHook?.(curPanel); window.XL?.panelHookGo?.(curPanel);
 }
 function closePanel() { const was = curPanel; curPanel = null; $('#sheet').classList.add('hidden'); document.querySelectorAll('#bar button').forEach((b) => b.classList.remove('on')); if (was) window.XL?.panelHook?.(null); }
 document.querySelectorAll('#bar button').forEach((b) => (b.onclick = () => openPanel(b.dataset.p)));
@@ -534,7 +550,7 @@ $('#qSites').oninput = renderSiteList;
 function drawSites() {
   map.getSource('sites')?.setData({ type: 'FeatureCollection', features: S.sites.map((s, i) => { const obs = s.type ? s.type === '觀察點' : /觀測點|觀察點/.test(s.name || '') || /反瞻|觀測點/.test(s['細類'] || ''), bare = String(s.name || '').replace(/^#\S+\s*/, '');
     const star = !obs && /^踏勘/.test(String(s['名次'] || '')), sc = star ? (s.type === '水口' || s['類別'] === '水口' ? 'b' : s['類別'] === '穴場' || s.type === '穴場' ? 'g' : 'w') : '';
-    return { type: 'Feature', properties: { i, label: s.name, short: obs ? '觀察點 ' + bare.replace(/觀測點|觀察點/, '').trim() : star ? '★' + bare : s.type === '水口' ? '水口 ' + bare : s['名次'] ? '#' + s['名次'] + (s.src === 'user' || s.edited ? ' ' + bare : '') : '', cat: s.type === '水口' ? '水口' : s['類別'] || '', obs, star, sc }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } }; }) });
+    return { type: 'Feature', properties: { i, label: s.name, short: obs ? '觀察點 ' + bare.replace(/觀測點|觀察點/, '').trim() : star ? '★' + bare : s.type === '水口' ? '水口 ' + bare : s['名次'] ? '#' + s['名次'] + (s.src === 'user' || s.edited ? ' ' + bare : '') : '', cat: s.type === '水口' ? '水口' : s['類別'] || '', score: +s['分數'] || 0, obs, star, sc }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } }; }) });
 }
 function renderSiteList() {
   const q = $('#qSites').value.trim();

@@ -126,3 +126,49 @@ input[type=text]{background:#120d0a;border:1px solid #5a4430;border-radius:8px;m
 #tbtSub{font-size:13px;color:#d8f5df;white-space:pre-line;margin-top:2px}
 #navCard.road .navRow{display:none}
 #navCard.road .btns:has(#nvGoogle){display:none}
+
+/* 跟隨鈕、山名鈕、導航鈕（右側一排） */
+#fBtn,#pkBtn,#goBtn{position:fixed;right:10px;z-index:5;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;background:#fff;color:#1a73e8;border:none;box-shadow:0 2px 8px #0007;font-size:22px;line-height:46px}
+#fBtn{top:calc(env(safe-area-inset-top) + 228px)}
+#pkBtn{top:calc(env(safe-area-inset-top) + 282px);color:#5b4a3a}
+#goBtn{top:calc(env(safe-area-inset-top) + 336px);font-size:14px;font-weight:700;background:#1a73e8;color:#fff}
+#fBtn.fm-off{color:#777}#fBtn.fm-center{color:#1a73e8}#fBtn.fm-heading{background:#1a73e8;color:#fff}
+#fBtn.paused{background:#fff;color:#1a73e8;outline:3px dashed #1a73e8}
+#pkBtn.on{background:#ffd54a;color:#000}
+#fResume{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:7;background:#1a73e8;color:#fff;border:none;border-radius:22px;padding:0 18px;box-shadow:0 2px 8px #0007;font-weight:700}
+.meMk{width:80px;height:80px;pointer-events:none}
+.meMk .dot{fill:#1a73e8;stroke:#fff;stroke-width:3.5}
+.meMk .acc{fill:#1a73e8;fill-opacity:.15;stroke:#1a73e8;stroke-opacity:.35}
+.meMk .cone{fill:#1a73e8;fill-opacity:.32;display:none}.meMk.hasHdg .cone{display:block}
+
+/* 一般導航 */
+#goCard{position:fixed;left:8px;right:64px;top:calc(env(safe-area-inset-top) + 6px);z-index:8;background:#0b5a2af2;border-radius:14px;padding:8px 10px;color:#fff;box-shadow:0 4px 16px #0009}
+.goTop{display:flex;gap:10px;align-items:center}
+#goArrow{font-size:44px;line-height:1;min-width:48px;text-align:center}
+#goMain{font-size:20px;font-weight:bold;line-height:1.25}
+#goSub{font-size:13px;color:#d8f5df}
+#goTo{font-size:12px;color:#bfe8c9;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#goAlongBtn{width:100%;background:#ffffff22;border:1px solid #ffffff55;color:#fff;text-align:left;font-size:13px;min-height:32px}
+#goAlongList{max-height:32vh;overflow:auto;background:#1b1410f2;border-radius:8px;margin-top:6px;padding:0 6px}
+#goCard .btns{margin:6px 0 0;flex-wrap:nowrap}#goCard .btns button{flex:1 1 0;min-height:36px;background:#ffffff22;border-color:#ffffff55}
+#goAlert{position:fixed;left:8px;right:64px;top:calc(env(safe-area-inset-top) + 150px);z-index:9;display:flex;gap:6px;align-items:center;background:#fff;color:#111;border-left:6px solid #d6157a;border-radius:10px;padding:6px 8px;box-shadow:0 3px 12px #0008;font-size:14px}
+#goAlert span{flex:1}#goAlert small{color:#555}
+#goAlert button{background:#eee;color:#111;border:none;min-height:34px}
+
+/* 山名視線 */
+#pkInfo{position:fixed;left:8px;right:64px;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:7;background:#1b1410ee;border:1px solid #ffd54a;border-radius:12px;padding:6px 10px;font-size:13.5px}
+#pkHead b{color:#ffd54a}
+.pkRow{padding:3px 0;border-bottom:1px solid #3d2d20;cursor:pointer}
+.pkRow b{color:#ffd54a}
+#pkInfo .btns{margin:4px 0 0}#pkInfo .btns button{min-height:32px;font-size:13px}
+
+/* 圖例 */
+.legend{font-size:13px;color:var(--mut);margin:6px 0;line-height:1.9}.legend b{color:var(--gold)}
+.lg{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin:0 3px 0 2px;border:2px solid #fff;box-shadow:0 0 0 1px #111}
+.lg-site{background:#d6157a;border-radius:50%}.lg-py{background:#0aa5a0;border-radius:50%}
+.lg-kou{background:#1d5fd1;transform:rotate(45deg);width:11px;height:11px}
+.lg-xia{background:#f2a900;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%,40% 50%);border:none;box-shadow:none;width:12px;height:14px}
+.lg-fumu{background:#6a3fb5;clip-path:polygon(50% 0,100% 100%,0 100%);border:none;box-shadow:none;width:14px}
+.lg-obs{background:#6b3fb3;transform:rotate(45deg);width:11px;height:11px}
+.pkRow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#pkInfo{bottom:calc(env(safe-area-inset-bottom) + 66px);padding:4px 8px}
