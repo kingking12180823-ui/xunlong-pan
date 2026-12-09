@@ -2,6 +2,8 @@
 // 導航時畫面只留：頂部一條轉彎提示、底部一行時間距離。沿途穴場、平洋龍穴、過峽、水口在路旁圈出，點一下就能繞過去，看完再回原路線。
 {
 'use strict';
+// 新程式配到舊畫面（手機快取）→ 重新載入最新版，不要讓導航半殘
+if (!document.querySelector('#goPrev') || !document.querySelector('#goTop')) { let done = false; try { done = sessionStorage.getItem('xl.reloaded') === 'go'; sessionStorage.setItem('xl.reloaded', 'go'); } catch {} if (!done) location.replace(location.pathname + '?r=' + Date.now()); throw new Error('stale page'); }
 const X = window.XL, { map, S, dist, bearing, esc, toast, store } = X;
 const $ = (q) => document.querySelector(q);
 const G = { on: false, nav: false, dest: null, back: null, opt: {}, mode: store.get('goMode', store.get('navMode', 'driving')), route: null, busy: false, last: 0, off: 0, said: {}, fail: 0, along: [], alerted: {}, alertT: null, cfgAlert: store.get('goAlert', true), arrived: false, here: 0, manAt: null };
