@@ -113,12 +113,22 @@ function instr(s, i, steps) {
     default: return `${mod || '轉彎'}${nm ? '，進入 ' + nm : ''}`;
   }
 }
+// 路線服務：OSRM（兩台）＋ Valhalla（機車模式會避開國道、快速道路）；一台失敗就換下一台
+function poly6(str) { // Valhalla 的 polyline6 → [[lon,lat]…]
+  const out = []; let i = 0, lat = 0, lon = 0;
+  while (i < str.length) { for (const k of [0, 1]) { let r = 0, sh = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const d = r & 1 ? ~(r >> 1) : r >> 1; if (k) lon += d; else lat += d; } out.push([lon / 1e6, lat / 1e6]); }
+  return out;
+}
+function fixGeom(r) { for (const s of r.legs[0].steps) if (typeof s.geometry === 'string') s.geometry = { type: 'LineString', coordinates: poly6(s.geometry) }; return r; }
 async function fetchRoute(from, to, mode) {
-  const prof = PROF[mode || nav.mode] || 'car', q = `${from.lon.toFixed(6)},${from.lat.toFixed(6)};${to.lon.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
-  const urls = [`https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${q}`];
-  if (prof === 'car') urls.push(`https://router.project-osrm.org/route/v1/driving/${q}`);
+  mode = mode || nav.mode; const prof = PROF[mode] || 'car';
+  const q = `${from.lon.toFixed(6)},${from.lat.toFixed(6)};${to.lon.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
+  const vh = (costing) => 'https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify({ locations: [{ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }], costing, format: 'osrm', shape_format: 'geojson', units: 'kilometers', language: 'zh-TW' }));
+  const osrm = [`https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${q}`]; if (prof === 'car') osrm.push(`https://router.project-osrm.org/route/v1/driving/${q}`);
+  const urls = mode === 'two-wheeler' ? [vh('motor_scooter'), ...osrm.map((u) => u + '&exclude=motorway'), ...osrm]
+    : [...osrm, vh({ car: 'auto', bike: 'bicycle', foot: 'pedestrian' }[prof])];
   for (const u of urls) {
-    try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000); const r = await fetch(u, { signal: ac.signal }); clearTimeout(t); if (!r.ok) continue; const j = await r.json(); if (j.code === 'Ok' && j.routes?.[0]) return j.routes[0]; } catch {}
+    try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000); const r = await fetch(u, { signal: ac.signal }); clearTimeout(t); if (!r.ok) continue; const j = await r.json(); if (j.code === 'Ok' && j.routes?.[0]?.legs?.[0]?.steps?.length) return fixGeom(j.routes[0]); } catch {}
   }
   return null;
 }
@@ -157,25 +167,20 @@ async function getRoute(to, why) {
   if (false) map.fitBounds(RT.route.line.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(RT.route.line[0], RT.route.line[0])), { padding: { top: 260, bottom: 120, left: 40, right: 70 }, duration: 800 });
 }
 // 每次定位更新時呼叫：有路段才用；接近下車點（150 m）就交回原本的步行引導
+// 有路段交給一般導航（go.js，Google 地圖式畫面）；到下車點 150 m 內交回步行引導
 function roadNav(st) {
-  const toPark = st.stage.startsWith('先') && st.t.name === '下車點';
-  if (!toPark || dist(nav.me, st.t) < 150) { if (RT.route || !$('#tbt').classList.contains('hidden')) { if (RT.route && toPark) sayNav('快到下車點了，接下來看步行引導。'); clearRoad(); } return false; }
-  const to = { lat: st.t.lat, lon: st.t.lon };
-  if (!RT.route || RT.mode !== nav.mode || dist(RT.to, to) > 30) { if (!RT.busy && Date.now() - RT.last > (RT.fail ? 30000 : 0)) getRoute(to, 'start'); return true; }
-  const R = RT.route, loc = locate(R, nav.me), tol = Math.max(45, (nav.me.acc || 0) * 1.5);
-  if (loc.off > tol) { RT.off++; if (RT.off >= 3 && Date.now() - RT.last > 10000) { getRoute(to, 'reroute'); return true; } } else RT.off = 0;
-  let i = 0; while (i + 1 < R.steps.length && R.stepAt[i + 1] <= loc.along + 5) i++;
-  const nx = R.steps[i + 1], dNext = nx ? R.stepAt[i + 1] - loc.along : R.total - loc.along, cur = R.steps[i];
-  const rest = Math.max(0, R.total - loc.along), sec = R.dur * (rest / (R.total || 1)), eta = new Date(Date.now() + sec * 1000);
-  const m = nx?.maneuver || { type: 'arrive' };
-  $('#tbtArrow').textContent = m.type === 'arrive' ? '🅿' : /roundabout|rotary/.test(m.type) ? '⟳' : ARW[m.modifier] || '↑';
-  $('#tbtMain').textContent = `${fmtD(Math.max(0, dNext))}　${nx ? instr(nx, i + 1) : '抵達下車點'}`;
-  $('#tbtSub').textContent = `${roadName(cur) ? '目前：' + roadName(cur) + '　' : ''}剩 ${fmtD(rest)}・約 ${Math.max(1, Math.round(sec / 60))} 分・${String(eta.getHours()).padStart(2, '0')}:${String(eta.getMinutes()).padStart(2, '0')} 到${loc.off > tol ? `\n⚠ 偏離路線 ${Math.round(loc.off)} m` : ''}`;
-  $('#tbt').classList.remove('hidden');
-  // 語音：依交通方式在幾個距離各念一次
-  const TH = { driving: [800, 250, 50], 'two-wheeler': [600, 200, 40], bicycling: [300, 100, 25], walking: [120, 30] }[nav.mode] || [500, 150, 40];
-  if (nx) for (const th of TH) { const k = (i + 1) + '-' + th; if (dNext <= th && !RT.said[k]) { for (const t2 of TH) if (t2 >= th) RT.said[(i + 1) + '-' + t2] = 1; sayNav(th === TH[TH.length - 1] ? instr(nx, i + 1) : `${spokenD(dNext)}後，${instr(nx, i + 1)}`); break; } }
-  return true;
+  const Go = window.Go, toPark = st.stage.startsWith('先') && st.t.name === '下車點';
+  if (toPark && !nav.parkDone && dist(nav.me, st.t) > 150) {
+    if (Go && !Go.active('park')) {
+      const site = curSite();
+      Go.setDest({ name: `下車點（#${site?.['名次'] ?? ''}）`, lat: st.t.lat, lon: st.t.lon }, { tag: 'park', skipPreview: true, noRecent: true,
+        onArrive: () => { nav.parkDone = true; Go.end(true); sayNav('快到下車點了，接下來看步行引導。'); window.Follow?.set('heading', true); renderNav(); },
+        onEnd: () => endNav() });
+    }
+    return !!Go;
+  }
+  if (Go?.active('park')) Go.end(true);
+  return false;
 }
 let xueZ = null;
 function renderNav() {
@@ -186,7 +191,7 @@ function renderNav() {
   $('#nvGoogle').classList.toggle('on', st.stage.startsWith('先') && !RT.route && RT.fail > 0);
   $('#navStage').textContent = `#${site['名次']} ${site.name.replace(/^#\S+\s*/, '')}｜${st.stage}`;
   if (!nav.me) { $('#navDist').textContent = '定位中…'; $('#navSub').textContent = '請允許位置權限，到空曠處 GPS 較準。'; return; }
-  $('#navCard').classList.toggle('road', roadNav(st) && !!RT.route);
+  if (roadNav(st)) return;
   let aim = st.t, extra = '';
   if (st.t.name === '穴' && st.walk) {
     const w = walkAim(st.walk); aim = w.aim; extra = `\n離路線 ${Math.round(w.off)} m，路線剩 ${fmtD(w.rest)}`;
@@ -242,7 +247,7 @@ async function askOrientation() {
 function onOri(ev) { navHeading(ev); lookOri(ev); }
 async function startNav() {
   const site = curSite(); if (!site) { toast('請先在「穴位」選一個穴'); return; }
-  X.closePanel(); nav.on = true; nav.arrived = false; $('#navCard').classList.remove('hidden');
+  X.closePanel(); nav.on = true; nav.arrived = false; nav.parkDone = false; $('#navCard').classList.remove('hidden');
   window.Follow?.set('heading', true); $('#nvFollow').classList.add('on');
   xueZ = null; elevAt(site.lon, site.lat).then((z) => { xueZ = z; renderNav(); });
   if (!nav.me && S.me) nav.me = { ...S.me }; // 先用地圖藍點的位置，不用等 GPS 第一筆
@@ -252,12 +257,15 @@ async function startNav() {
   renderNav();
 }
 function endNav() {
+  if (window.Go?.active('park')) window.Go.end(true);
   nav.on = false; $('#navCard').classList.add('hidden'); clearRoad(); try { speechSynthesis.cancel(); } catch {}
   if (nav.watch != null) { navigator.geolocation.clearWatch(nav.watch); nav.watch = null; }
   map.getSource('me')?.setData({ type: 'FeatureCollection', features: [] });
 }
 $('#nvFollow').onclick = () => { const on = window.Follow?.mode !== 'heading'; window.Follow?.set(on ? 'heading' : 'center'); $('#nvFollow').classList.toggle('on', on); };
 $('#nvEnd').onclick = endNav;
+$('#nvMoreBtn').onclick = () => $('#navCard').classList.toggle('more');
+$('#navSub').onclick = () => $('#navCard').classList.toggle('more');
 document.querySelectorAll('#nvMode button').forEach((b) => { b.classList.toggle('on', b.dataset.m === nav.mode); b.onclick = () => { nav.mode = b.dataset.m; X.store.set('navMode', nav.mode); document.querySelectorAll('#nvMode button').forEach((x) => x.classList.toggle('on', x === b)); renderNav(); }; });
 // 有路段交給 Google 地圖：從目前位置到下車點（沒有下車點就到穴旁），只在按下時才送出座標
 $('#nvGoogle').onclick = () => {

@@ -55,7 +55,7 @@ async function setOn(on) {
   await load(); window.Follow?.start(); const ok = await window.Follow?.askCompass();
   if (!ok) toast('要允許方位感測，視線才會跟著手機轉');
   window.Follow?.setMinZoom(10); if (window.Follow && window.Follow.mode !== 'heading') window.Follow.set('heading', true); // 手機朝向＝畫面上方，視線往上拉
-  map.easeTo({ zoom: 12.3, pitch: 35, duration: 600 });
+  window.Follow?.setZoom(12.3, true); window.Follow?.setPitch(35);
   toast('手機放平，頭朝向要看的山');
   refresh(true);
 }

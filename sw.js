@@ -1,5 +1,5 @@
 // 尋龍盤 service worker：程式本體離線可用，地圖圖磚看過的會留快取（上限約 3000 張）
-const SHELL = 'xl-shell-v17', TILES = 'xl-tiles-v1';
+const SHELL = 'xl-shell-v20', TILES = 'xl-tiles-v1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'luopan.js', 'astro.js', 'field.js', 'edit.js', 'near.js', 'follow.js', 'go.js', 'peaks.js', 'peaks.json', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/maplibre-contour.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL && k !== TILES).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -8,7 +8,8 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   if (u.origin === location.origin) {
-    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(SHELL).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
+    // 每次都向 GitHub 確認有沒有新版（不吃 10 分鐘的瀏覽器快取）
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { const c = r.clone(); caches.open(SHELL).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
     return;
   }
   if (/\.(png|jpg|jpeg|pbf)$|\/tile\/|\/wmts\//.test(u.pathname)) {

@@ -356,7 +356,7 @@ function parseCSV(txt) {
   const h = rows.shift() || [], idx = (n) => h.findIndex((x) => x.trim() === n);
   const iLat = idx('緯度'), iLon = idx('經度');
   if (iLat < 0 || iLon < 0) throw new Error('CSV 需要「緯度」「經度」欄');
-  const pick = ['名次', 'site', '類別', '幹枝', '分數', '兩路交會', '鄉鎮', '海拔', '推估坐向', '面向°', '太祖', '山脈', '少祖m', '父母m', '過峽深m', '起伏次數', '砂層左', '砂層右', '龍長km', '水口km', '水龍轉數', '可達性'].map((n) => [n, idx(n)]).filter(([, i]) => i >= 0);
+  const pick = ['名次', 'site', '類別', '幹枝', '分數', '兩路交會', '鄉鎮', '海拔', '推估坐向', '面向°', '太祖', '山脈', '少祖m', '父母m', '父母距km', '父母山突出m', '父母高出峽m', '束咽（不貫頂）', '過峽深m', '過峽長m', '過峽距穴km', '過峽開敞方位數', 'R-P21 平洋轉彎內圈', 'v0.9 判定', 'v08編號', '起伏次數', '砂層左', '砂層右', '龍長km', '水口km', '水龍轉數', '可達性'].map((n) => [n, idx(n)]).filter(([, i]) => i >= 0);
   return rows.filter((r) => r.length > iLon && r[iLat]).map((r) => {
     const o = { lat: +r[iLat], lon: +r[iLon] }; for (const [n, i] of pick) o[n] = r[i]; if (!o['名次'] && o.site) o['名次'] = o.site; o.name = (o['名次'] ? '#' + o['名次'] + ' ' : '') + (o['鄉鎮'] || ''); return o;
   }).filter((o) => isFinite(o.lat) && isFinite(o.lon));
@@ -491,6 +491,16 @@ $('#fSites').onchange = async (e) => {
       } else add(parseAny(file.name, await file.text()));
     }
     const msg = [];
+    // 新版全台候選（CSV 帶「v08編號」等版本欄）：名次重編過 → 先移除舊版掃描點與其龍脈，免得新舊編號混在一起。
+    // 你自己新增的點、Google 星號踏勘點、大坑專題不動；舊版中你改過的點改名為「舊-編號」保留。
+    if (r.sites.some((x) => x['v08編號'] != null && x['v08編號'] !== '')) {
+      const scan = (x) => !x.src && !/^(踏勘|大坑|U\d)/.test(String(x['名次'] || '')) && /^\d+$/.test(String(x['名次'] || ''));
+      const oldKeys = new Set(S.sites.filter(scan).map((x) => String(x['名次'])));
+      S.sites = S.sites.filter((x) => !scan(x) || x.edited).map((x) => (scan(x) ? { ...x, '名次': '舊-' + x['名次'], name: '舊 ' + x.name } : x));
+      S.dragons = S.dragons.filter((f) => !oldKeys.has(String(f.properties.site)));
+      const ed = store.get('edits', { deleted: [] }); ed.deleted = (ed.deleted || []).filter((d) => !/^\d+$/.test(String(d['名次']))); store.set('edits', ed);
+      msg.push(`已換成新版（移除舊版掃描點 ${oldKeys.size} 處）`);
+    }
     if (r.sites.length) {
       // 以名次合併：保留 CSV 的詳細欄位
       const byKey = new Map(S.sites.map((s) => [s['名次'] || s.name, s]));
@@ -587,7 +597,7 @@ function goSite(i) {
 for (const lid of ['site-pt', 'site-obs', 'site-star']) map.on('click', lid, (e) => {
   if (curPanel === 'pAim' || curPanel === 'pEdit') return;
   const s = S.sites[e.features[0].properties.i];
-  const html = `<b>${esc(s.name)}</b><br>${['分數', '海拔', '少祖m', '龍長km', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<div class="btns"><button class="small" id="popGo">定向</button><button class="small" id="popNav">導航到穴</button><button class="small" id="popLook">反瞻</button></div>`;
+  const html = `<b>${esc(s.name)}</b><br>${['v0.9 判定', '分數', '海拔', '父母m', '父母距km', '過峽深m', '過峽長m', '少祖m', 'R-P21 平洋轉彎內圈', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<div class="btns"><button class="small" id="popGo">定向</button><button class="small" id="popNav">導航到穴</button><button class="small" id="popLook">反瞻</button></div>`;
   const pop = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat([s.lon, s.lat]).setHTML(html).addTo(map);
   const si = e.features[0].properties.i;
   pop.getElement().querySelector('#popGo').onclick = () => { pop.remove(); goSite(si); openPanel('pAim'); };

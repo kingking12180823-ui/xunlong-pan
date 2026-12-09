@@ -4,11 +4,11 @@
 'use strict';
 const X = window.XL, { map, S, dist, bearing, toast, norm, store } = X;
 const $ = (q) => document.querySelector(q), D = Math.PI / 180;
-const F = { mode: 'off', paused: false, me: null, course: null, compass: null, hdg: null, watch: null, lock: null, prev: null, lastCam: 0, lastB: null, resumeT: null, subs: [] };
+const F = { mode: 'off', paused: false, me: null, course: null, compass: null, hdg: null, watch: null, lock: null, prev: null, lastCam: 0, lastB: null, resumeT: null, subs: [], snap: null, disp: null, from: null, to: null, t0: 0, dur: 1000, lastFix: 0, zT: null, pT: null, padT: 0, userZ: 0, touch: false, raf: 0 };
 
 // ---- 藍點（含朝向扇形）----
 const el = document.createElement('div'); el.className = 'meMk';
-el.innerHTML = '<svg viewBox="-40 -40 80 80" width="80" height="80"><path class="cone" d="M0,0 L-17,-34 A38,38 0 0 1 17,-34 Z"/><circle class="acc" r="0"/><circle class="dot" r="9"/></svg>';
+el.innerHTML = '<svg viewBox="-40 -40 80 80" width="80" height="80"><path class="cone" d="M0,0 L-17,-34 A38,38 0 0 1 17,-34 Z"/><circle class="acc" r="0"/><circle class="dot" r="9"/><path class="arw" d="M0,-17 L13,13 L0,6 L-13,13 Z"/></svg>';
 const mk = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' });
 let mkOn = false;
 
@@ -21,8 +21,8 @@ function paintBtn() { btn.textContent = ICON[F.mode]; btn.className = 'fm-' + F.
 
 function setMode(m, quiet) {
   const was = F.mode; F.mode = m; F.paused = false; clearTimeout(F.resumeT); paintBtn(); startWatch();
-  if (m === 'heading') askCompass();
-  else if (was === 'heading') map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400 });
+  if (m === 'heading') { askCompass(); if (map.getPitch() < 40) F.pT = F.snap ? 55 : 45; }
+  else if (was === 'heading') F.pT = null;
   if (m === 'off') releaseLock(); else keepAwake();
   if (!quiet) toast(TIP[m]);
   cam(true);
@@ -33,12 +33,18 @@ pill.onclick = () => { F.paused = false; paintBtn(); cam(true); };
 // 手拉、轉地圖 → 暫停跟隨（藍點照樣動）；10 秒沒再碰就自動回到跟隨。縮放不打斷。
 function pause(e) { if (!e.originalEvent || F.mode === 'off') return; F.paused = true; paintBtn(); clearTimeout(F.resumeT); }
 map.on('dragstart', pause); map.on('rotatestart', pause);
+map.on('zoomstart', (e) => { if (e.originalEvent) { F.userZ = Date.now(); F.zT = null; } });
+map.on('pitchstart', (e) => { if (e.originalEvent) F.pT = null; });
+const cv = map.getCanvasContainer();
+cv.addEventListener('touchstart', () => { F.touch = true; }, { passive: true });
+cv.addEventListener('touchend', (e) => { if (!e.touches.length) F.touch = false; }, { passive: true });
+cv.addEventListener('touchcancel', () => { F.touch = false; }, { passive: true });
 map.on('moveend', (e) => { if (F.paused && e.originalEvent) { clearTimeout(F.resumeT); F.resumeT = setTimeout(() => { if (F.paused) { F.paused = false; paintBtn(); cam(true); } }, 10000); } });
 
 // ---- 定位 ----
 function startWatch() {
   if (F.watch != null || !navigator.geolocation) return;
-  F.watch = navigator.geolocation.watchPosition(onPos, (e) => { if (F.mode !== 'off') toast('定位失敗：' + e.message); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  F.watch = navigator.geolocation.watchPosition(onPos, (e) => { if (F.mode !== 'off' && e.code === 1) toast('沒有定位權限：請在手機設定允許尋龍盤使用位置'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
 function onPos(p) {
   const c = p.coords, me = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, alt: c.altitude, spd: c.speed, t: p.timestamp };
@@ -46,19 +52,28 @@ function onPos(p) {
   else if (F.prev && dist(F.prev, me) > 20 && (me.t - F.prev.t) < 60000) F.course = { v: bearing(F.prev, me), t: Date.now() };
   if (!F.prev || dist(F.prev, me) > 20) F.prev = me;
   F.me = me; S.me = { lat: me.lat, lon: me.lon, acc: me.acc, alt: me.alt };
-  mk.setLngLat([me.lon, me.lat]); if (!mkOn) { mk.addTo(map); mkOn = true; }
+  // 導航中：貼到路線上（像 Google 地圖，藍箭頭走在路上，不會在路邊亂跳）
+  let sp = null; try { sp = F.snap ? F.snap(me) : null; } catch {}
+  F.snapped = sp;
+  const now = performance.now(), gap = F.lastFix ? now - F.lastFix : 1000; F.lastFix = now;
+  const tgt = sp ? { lat: sp.lat, lon: sp.lon } : { lat: me.lat, lon: me.lon };
+  if (!F.disp || dist(F.disp, tgt) > 400) F.disp = { ...tgt };
+  F.from = { ...F.disp }; F.to = tgt; F.t0 = now; F.dur = Math.max(300, Math.min(1600, gap * 1.05));
+  if (!mkOn) { mk.setLngLat([F.disp.lon, F.disp.lat]).addTo(map); mkOn = true; }
   const mpp = 156543.03 * Math.cos(me.lat * D) / 2 ** map.getZoom();
-  el.querySelector('.acc').setAttribute('r', Math.min(40, Math.max(0, (me.acc || 0) / mpp)));
-  pickHeading(); cam(false);
+  el.querySelector('.acc').setAttribute('r', sp ? 0 : Math.min(40, Math.max(0, (me.acc || 0) / mpp)));
+  pickHeading(); loop();
   for (const f of F.subs) try { f(me); } catch {}
 }
 // 方向：移動中且 GPS 航向 8 秒內有更新 → 用航向；否則用羅盤
 function pickHeading() {
   const moving = F.course && Date.now() - F.course.t < 8000 && (F.me?.spd == null || F.me.spd > 1.5);
-  const raw = moving ? F.course.v : F.compass;
+  let raw;
+  if (F.snapped && F.snapped.brg != null) raw = F.snapped.brg; // 導航：用路的方向
+  else if (F.snap && F.hT != null && !moving) raw = F.hT; // 導航中停下（紅燈）：維持原方向，不跟著手機晃
+  else raw = moving ? F.course.v : F.compass;
   if (raw == null) return;
-  F.hdg = F.hdg == null ? raw : norm(F.hdg + angDiff(raw, F.hdg) * (moving ? 0.6 : 0.25));
-  mk.setRotation(F.hdg); el.classList.add('hasHdg');
+  F.hT = raw; el.classList.add('hasHdg'); loop();
 }
 const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
 
@@ -72,7 +87,6 @@ function onOri(ev) {
   const so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
   F.compass = norm(h + so + (+S.decl) + (S.cal || 0)); // 磁北 → 真北
   pickHeading();
-  if (F.mode === 'heading') cam(false);
   for (const f of F.hsubs) try { f(F.compass); } catch {}
 }
 F.hsubs = [];
@@ -83,20 +97,48 @@ async function askCompass() {
   return true;
 }
 
-// ---- 鏡頭 ----
-function cam(force) {
-  if (F.mode === 'off' || F.paused || !F.me) return;
-  const now = Date.now();
-  if (!force && now - F.lastCam < 250) return;
-  const o = { center: [F.me.lon, F.me.lat], duration: force ? 600 : 450, easing: (t) => t };
-  if (F.mode === 'heading' && F.hdg != null) {
-    if (!force && F.lastB != null && Math.abs(angDiff(F.hdg, F.lastB)) < 3 && now - F.lastCam < 1200 && map.getCenter().distanceTo({ lng: F.me.lon, lat: F.me.lat }) < 3) return;
-    o.bearing = F.hdg; F.lastB = F.hdg;
+// ---- 鏡頭：每一格畫面同步移動藍點與地圖（不再一頓一頓）----
+const lerp = (a, b, k) => a + (b - a) * k;
+let lastT = 0, idle = 0;
+let running = false;
+function loop() { if (!F.raf) { if (!running) lastT = performance.now(); running = true; F.raf = requestAnimationFrame(frame); } }
+function frame(t) {
+  F.raf = 0; const dt = Math.max(0, Math.min(100, t - lastT)); lastT = t; let busy = false;
+  if (F.to) {
+    const u = Math.min(1, (t - F.t0) / F.dur);
+    F.disp = { lat: lerp(F.from.lat, F.to.lat, u), lon: lerp(F.from.lon, F.to.lon, u) };
+    if (u < 1) busy = true;
+    mk.setLngLat([F.disp.lon, F.disp.lat]);
   }
-  if (force && map.getZoom() < (F.minZoom ?? 14)) o.zoom = F.minZoom != null ? F.minZoom + 0.5 : 15;
-  if (F.mode === 'heading') { o.padding = { top: Math.round(innerHeight * 0.38), bottom: 0, left: 0, right: 0 }; if (force) o.pitch = Math.max(map.getPitch(), 45); }
-  F.lastCam = now; map.easeTo(o);
+  if (F.hT != null) {
+    const k = 1 - Math.exp(-dt / (F.snapped ? 350 : 220));
+    const d = angDiff(F.hT, F.hdg ?? F.hT);
+    F.hdg = F.hdg == null ? F.hT : norm(F.hdg + d * k);
+    if (Math.abs(d) > 0.3) busy = true;
+    mk.setRotation(F.hdg);
+  }
+  if (F.disp && F.mode !== 'off' && !F.paused && !F.touch) {
+    const o = { center: [F.disp.lon, F.disp.lat] };
+    if (F.mode === 'heading' && F.hdg != null) o.bearing = F.hdg;
+    const zk = 1 - Math.exp(-dt / 600);
+    if (F.zT != null && Date.now() - F.userZ > 12000) { const z = map.getZoom(); if (Math.abs(F.zT - z) > 0.01) { o.zoom = lerp(z, F.zT, zk); busy = true; } else if (F.zOnce) F.zT = null; }
+    if (F.pT != null) { const p = map.getPitch(); if (Math.abs(F.pT - p) > 0.3) { o.pitch = lerp(p, F.pT, zk); busy = true; } else F.pT = null; }
+    const padT = F.mode === 'heading' ? Math.round(innerHeight * (F.snap ? 0.42 : 0.3)) : 0, pad = map.getPadding();
+    const pt0 = isFinite(pad.top) ? pad.top : 0;
+    if (Math.abs(pt0 - padT) > 1) { o.padding = { top: Math.round(lerp(pt0, padT, Math.min(1, zk * 2))), bottom: 0, left: 0, right: 0 }; busy = true; }
+    const c = map.getCenter();
+    if (o.zoom != null || o.pitch != null || o.padding || Math.abs(c.lat - F.disp.lat) > 1e-7 || Math.abs(c.lng - F.disp.lon) > 1e-7 || (o.bearing != null && Math.abs(angDiff(o.bearing, map.getBearing())) > 0.05)) { try { map.jumpTo(o); } catch (er) { console.log('jumpTo error', JSON.stringify(o), JSON.stringify(map.getPadding())); } }
+  }
+  if (busy || F.touch) { idle = 0; loop(); } else if (++idle < 3) loop(); else running = false;
 }
+function cam(force) {
+  if (F.mode === 'off' || !F.me) return;
+  if (force && map.getZoom() < (F.minZoom ?? 14)) { F.zT = F.minZoom != null ? F.minZoom + 0.5 : 16; F.zOnce = true; F.userZ = 0; }
+  if (force) map.stop();
+  loop();
+}
+// 結束觸控後補一格，讓鏡頭回到藍點
+cv.addEventListener('touchend', () => loop(), { passive: true });
 
 // ---- 螢幕常亮 ----
 async function keepAwake() { if (window.XLNative) { try { window.XLNative.keepAwake(true); } catch {} return; } try { if ('wakeLock' in navigator && !F.lock && document.visibilityState === 'visible') { F.lock = await navigator.wakeLock.request('screen'); F.lock.addEventListener('release', () => (F.lock = null)); } } catch {} }
@@ -109,7 +151,12 @@ paintBtn();
 
 window.Follow = {
   get mode() { return F.mode; }, get me() { return F.me; }, get heading() { return F.hdg; }, get compass() { return F.compass; },
-  set: (m, quiet) => setMode(m, quiet), setMinZoom: (z) => { F.minZoom = z; }, start: startWatch, askCompass, onPos: (f) => F.subs.push(f), onCompass: (f) => F.hsubs.push(f),
+  set: (m, quiet) => setMode(m, quiet), setMinZoom: (z) => { F.minZoom = z; },
+  setSnap(fn) { F.snap = fn || null; F.snapped = null; el.classList.toggle('nav', !!fn); if (!fn) { F.zT = null; } loop(); },
+  setZoom(z, once) { if (Date.now() - F.userZ < 12000 && !once) return; F.zT = z; F.zOnce = !!once; if (once) F.userZ = 0; loop(); },
+  setPitch(p) { F.pT = p; loop(); },
+  pause() { if (F.mode === 'off') return; F.paused = true; paintBtn(); clearTimeout(F.resumeT); F.resumeT = setTimeout(() => { if (F.paused) { F.paused = false; paintBtn(); cam(true); } }, 15000); },
+  get paused() { return F.paused; }, get _F() { return F; }, start: startWatch, askCompass, onPos: (f) => F.subs.push(f), onCompass: (f) => F.hsubs.push(f),
   locateOnce() { startWatch(); if (F.me) map.easeTo({ center: [F.me.lon, F.me.lat], zoom: Math.max(map.getZoom(), 15) }); else toast('定位中…'); },
 };
 }
