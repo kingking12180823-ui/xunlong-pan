@@ -597,12 +597,13 @@ function goSite(i) {
 for (const lid of ['site-pt', 'site-obs', 'site-star']) map.on('click', lid, (e) => {
   if (curPanel === 'pAim' || curPanel === 'pEdit') return;
   const s = S.sites[e.features[0].properties.i];
-  const html = `<b>${esc(s.name)}</b><br>${['v0.9 判定', '分數', '海拔', '父母m', '父母距km', '過峽深m', '過峽長m', '少祖m', 'R-P21 平洋轉彎內圈', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<div class="btns"><button class="small" id="popGo">定向</button><button class="small" id="popNav">導航到穴</button><button class="small" id="popLook">反瞻</button></div>`;
+  const html = `<b>${esc(s.name)}</b><br>${['v0.9 判定', '分數', '海拔', '父母m', '父母距km', '過峽深m', '過峽長m', '少祖m', 'R-P21 平洋轉彎內圈', '水口km', '可達性'].filter((k) => s[k]).map((k) => esc(k) + '：' + esc(s[k])).join('<br>')}<div class="btns"><button class="small" id="popGo">定向</button><button class="small" id="popNav">導航到穴</button><button class="small" id="popLook">反瞻</button><button class="small" id="popChk">現場核對</button></div>`.replace('<div class="btns">', (window.Check?.summary(s) ? `<div class="note" style="color:var(--gold)">金魚嘴：${esc(window.Check.summary(s))}</div>` : '') + '<div class="btns">');
   const pop = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat([s.lon, s.lat]).setHTML(html).addTo(map);
   const si = e.features[0].properties.i;
   pop.getElement().querySelector('#popGo').onclick = () => { pop.remove(); goSite(si); openPanel('pAim'); };
   pop.getElement().querySelector('#popNav').onclick = () => { pop.remove(); goSite(si); window.Field?.nav(); };
   pop.getElement().querySelector('#popLook').onclick = () => { pop.remove(); goSite(si); window.Field?.look(); };
+  pop.getElement().querySelector('#popChk').onclick = () => { pop.remove(); window.Check?.open(s); };
 });
 
 // ---------- 手機羅盤 ----------
