@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>尋龍盤</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="map"></div>
@@ -208,19 +208,33 @@
   <div id="lkTable" class="hidden"></div>
 </section>
 
+<!-- 踏勘：現場核對清單（R-X05a 金魚嘴判雙合水） -->
+<section id="checkView" class="hidden">
+  <div class="ckHead"><div><b>現場核對：金魚嘴判雙合水</b><br><small id="ckName"></small></div><button id="ckClose" aria-label="關閉">✕</button></div>
+  <div class="ckBody">
+    <div id="ckVerdict"></div>
+    <div id="ckList"></div>
+    <label class="ckGrp" for="ckNote">筆記（合點距穴幾公尺、照片編號等）</label>
+    <textarea id="ckNote" rows="3"></textarea>
+    <small id="ckWhen" class="note"></small>
+    <div class="btns"><button id="ckClear" class="small">全部清除</button></div>
+  </div>
+</section>
+
 <div id="toast"></div>
 
-<script>window.XL_BUILD = '22'; try { if (sessionStorage.getItem('xl.reloaded') === 'go') sessionStorage.removeItem('xl.reloaded'); } catch (e) {}</script>
+<script>window.XL_BUILD = '23'; try { if (sessionStorage.getItem('xl.reloaded') === 'go') sessionStorage.removeItem('xl.reloaded'); } catch (e) {}</script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/maplibre-contour.min.js"></script>
-<script src="luopan.js?v=22"></script>
-<script src="astro.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="follow.js?v=22"></script>
-<script src="field.js?v=22"></script>
-<script src="go.js?v=22"></script>
-<script src="peaks.js?v=22"></script>
-<script src="edit.js?v=22"></script>
-<script src="near.js?v=22"></script>
+<script src="luopan.js?v=23"></script>
+<script src="astro.js?v=23"></script>
+<script src="app.js?v=23"></script>
+<script src="follow.js?v=23"></script>
+<script src="field.js?v=23"></script>
+<script src="go.js?v=23"></script>
+<script src="peaks.js?v=23"></script>
+<script src="edit.js?v=23"></script>
+<script src="near.js?v=23"></script>
+<script src="check.js?v=23"></script>
 </body>
 </html>
