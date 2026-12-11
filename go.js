@@ -312,7 +312,9 @@ function step() {
   if (!$('#goAlert').classList.contains('hidden') && G.alertA) { const a = G.alertA, d = a.along - G.here; if (d < -30) $('#goAlert').classList.add('hidden'); else $('#goAlertTxt').innerHTML = `<i class="k-${a.kind}"></i><b>${d > 0 ? fmtD(d) + '</b> 後' : '就在</b>'} 路${a.side}側 ${fmtD(a.off)} <b>${esc(a.lbl)}</b>`; }
   if (G.cfgAlert && $('#goAlert').classList.contains('hidden')) {
     const a = G.along.find((x) => x.good && !G.alerted[x.id] && x.along - G.here > 0 && x.along - G.here <= 1000);
-    if (a) { G.alerted[a.id] = 1; G.alertA = a; $('#goAlertTxt').innerHTML = `<i class="k-${a.kind}"></i><b>${fmtD(a.along - G.here)}</b> 後 路${a.side}側 ${fmtD(a.off)} <b>${esc(a.lbl)}</b>`; $('#goAlert').classList.remove('hidden'); beep(); clearTimeout(G.alertT); G.alertT = setTimeout(() => $('#goAlert').classList.add('hidden'), 90000); }
+    if (a) { G.alerted[a.id] = 1; G.alertA = a; $('#goAlertTxt').innerHTML = `<i class="k-${a.kind}"></i><b>${fmtD(a.along - G.here)}</b> 後 路${a.side}側 ${fmtD(a.off)} <b>${esc(a.lbl)}</b>`; $('#goAlert').classList.remove('hidden'); beep();
+      // 口語講一句（附近 300 m 內有轉彎就不講，免得蓋掉轉彎指示）
+      if (a.i != null && window.Near && dNext > 300) { const D = window.Near.describe(S.sites[a.i]); const sd = a.along - G.here; setTimeout(() => F().sayNav(`前方大約 ${sd >= 1000 ? (sd / 1000).toFixed(1) + ' 公里' : Math.round(sd / 50) * 50 + ' 公尺'}，路的${a.side}手邊，有${D.typ}${D.where ? '，在' + D.where : ''}。要去看，按底下的「去」。`), 500); } clearTimeout(G.alertT); G.alertT = setTimeout(() => $('#goAlert').classList.add('hidden'), 90000); }
   }
 }
 function arrive(d) {

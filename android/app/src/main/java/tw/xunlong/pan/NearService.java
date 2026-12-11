@@ -95,6 +95,8 @@ public class NearService extends Service implements LocationListener {
     }
 
     static final String[] DIR8 = {"北", "東北", "東", "東南", "南", "西南", "西", "西北"};
+    static final String[] HUM8 = {"前方", "右前方", "右手邊", "剛經過，在你的右後方", "剛經過，在你的後方", "剛經過，在你的左後方", "左手邊", "左前方"};
+    long lastSay = 0;
     static final String[] REL8 = {"前方", "右前方", "右方", "右後方", "後方", "左後方", "左方", "左前方"};
     static String fmt(float d) { return d >= 1000 ? String.format(Locale.US, "%.1f 公里", d / 1000) : (Math.round(d / 10) * 10) + " 公尺"; }
 
@@ -127,7 +129,12 @@ public class NearService extends Service implements LocationListener {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b = builder(CH_HIT).setContentTitle("尋龍盤：" + title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setPriority(Notification.PRIORITY_HIGH).setVibrate(new long[]{0, 400, 200, 400, 200, 400});
         nm.notify(nid++, b.build());
-        if (voice && ttsOk) tts.speak(dir + fmt(res[0]) + "，有" + typ + s.optString("s"), TextToSpeech.QUEUE_FLUSH, null, "near");
+        // 口語句子由網頁組好（{dir}、{dist} 現場代入）；舊資料沒有就用簡短版
+        String human = course >= 0 ? HUM8[Math.round(((az - course) % 360 + 360) % 360 / 45) % 8] : "在你的" + DIR8[Math.round(az / 45) % 8] + "方";
+        String v = s.optString("v");
+        String line = v.length() > 0 ? v.replace("{dir}", human).replace("{dist}", fmt(res[0])) : human + "，大約 " + fmt(res[0]) + "，有" + typ + "，" + s.optString("n");
+        long now = System.currentTimeMillis();
+        if (voice && ttsOk && now - lastSay > 180000) { lastSay = now; tts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "near"); }
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle b) { }
