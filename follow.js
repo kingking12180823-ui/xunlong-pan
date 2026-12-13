@@ -20,8 +20,8 @@ const ICON = { off: '◎', center: '⦿', heading: '➤' }, TIP = { off: '已關
 function paintBtn() { btn.textContent = ICON[F.mode]; btn.className = 'fm-' + F.mode + (F.paused ? ' paused' : ''); pill.classList.toggle('hidden', !(F.paused && F.mode !== 'off')); }
 
 function setMode(m, quiet) {
-  const was = F.mode; F.mode = m; F.paused = false; clearTimeout(F.resumeT); paintBtn(); startWatch();
-  if (m === 'heading') { askCompass(); if (map.getPitch() < 40) F.pT = F.snap ? 55 : 45; }
+  const was = F.mode; F.mode = m; store.set('followMode', m); F.paused = false; clearTimeout(F.resumeT); paintBtn(); startWatch();
+  if (m === 'heading') { askCompass(); if (F.snap && map.getPitch() < 40) F.pT = 55; }
   else if (was === 'heading') F.pT = null;
   if (m === 'off') releaseLock(); else keepAwake();
   if (!quiet) toast(TIP[m]);
@@ -63,6 +63,7 @@ function onPos(p) {
   const mpp = 156543.03 * Math.cos(me.lat * D) / 2 ** map.getZoom();
   el.querySelector('.acc').setAttribute('r', sp ? 0 : Math.min(40, Math.max(0, (me.acc || 0) / mpp)));
   pickHeading(); loop();
+  if (!F.firstFix) { F.firstFix = true; if (F.mode !== 'off') cam(true); }
   for (const f of F.subs) try { f(me); } catch {}
 }
 // 方向：移動中且 GPS 航向 8 秒內有更新 → 用航向；否則用羅盤
@@ -146,7 +147,10 @@ function releaseLock() { try { F.lock?.release(); } catch {} F.lock = null; }
 document.addEventListener('visibilitychange', () => { if (F.mode !== 'off' && document.visibilityState === 'visible') keepAwake(); });
 
 // 曾允許定位：開 app 就顯示藍點（不自動跟隨）
-try { navigator.permissions?.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') startWatch(); }).catch(() => {}); } catch {}
+// 開 app 就跟隨、行進方向朝上（上次自己關掉跟隨就照上次）
+const startMode = store.get('followMode', 'heading');
+function autoStart() { const go = () => { if (startMode !== 'off' && F.mode === 'off') setMode(startMode, true); else startWatch(); }; if (map.loaded() || map._loaded) go(); else map.once('load', go); }
+try { if (navigator.permissions?.query) navigator.permissions.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') autoStart(); else if (window.XLNative) autoStart(); }).catch(() => autoStart()); else autoStart(); } catch { autoStart(); }
 paintBtn();
 
 window.Follow = {

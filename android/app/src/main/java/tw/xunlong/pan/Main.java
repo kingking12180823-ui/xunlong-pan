@@ -48,6 +48,7 @@ public class Main extends Activity {
         wv = new WebView(this);
         setContentView(wv);
         WebSettings s = wv.getSettings();
+        s.setTextZoom(100); // 系統字體放大時不讓網頁跑版
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
