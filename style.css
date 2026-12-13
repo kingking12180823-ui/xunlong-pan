@@ -223,3 +223,23 @@ body.goNav #goAlert:not(.hidden)~#fBtn{bottom:calc(env(safe-area-inset-bottom) +
 .ckItem b{color:var(--txt);font-size:15px}
 .ckItem small{color:var(--mut);font-size:12px}
 #ckNote{width:100%;background:#120d0a;border:1px solid #5a4430;border-radius:8px;padding:8px;font:inherit;font-size:16px;color:var(--txt)}
+
+/* 相機看山（PeakView 式） */
+#pkAR{position:fixed;inset:0;z-index:20;background:#000}
+#pkVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#pkCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#pkArTop{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:linear-gradient(#000c,#0000);color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pkArTop b{color:#ffd54a}
+#pkArInfo{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 60px);background:#000b;color:#fff;border-radius:10px;padding:6px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pkArInfo b{color:#ffd54a}
+.pkArBtns{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:8px}
+.pkArBtns button{flex:1;background:#000a;color:#fff;border:1px solid #fff6;white-space:nowrap}
+
+/* 手機字體放大時也不跑版 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#nearCard{background:#1b1410}
+#nrDir{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:22px}
+#nrName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nearCard .btns button,#pkInfo .btns button,#navCard .btns button{white-space:nowrap;padding:0 4px;font-size:15px}
+#pkHead{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:has(#nearCard:not(.hidden)) #nrChip{display:none}

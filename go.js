@@ -138,7 +138,7 @@ function end(silent) {
   document.body.classList.remove('goOn', 'goNav');
   try { speechSynthesis.cancel(); } catch {}
   FL()?.setSnap(null); if (G.terrain) { try { map.setTerrain(G.terrain); } catch {} G.terrain = null; }
-  if (!silent) { FL()?.set('center', true); FL()?.setPitch(0); }
+  if (!silent) { FL()?.set('heading', true); FL()?.setPitch(0); }
   if (!silent && cb) cb();
 }
 $('#goEnd').onclick = () => end();

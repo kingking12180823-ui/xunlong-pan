@@ -109,12 +109,12 @@ function show(h) {
   const fs = S.dragons.filter((f) => String(f.properties.site) === k);
   const park = fs.find((f) => f.properties.r === 'park'), walk = fs.find((f) => f.properties.r === 'walk');
   const sub = [];
-  sub.push([s['類別'], s['幹枝'], s['分數'] && s['分數'] + ' 分', s['海拔'] && '海拔 ' + s['海拔'] + ' m'].filter(Boolean).join('・'));
+  { const D0 = describe(s); sub.push([s['類別'], s['幹枝'], s['分數'] && s['分數'] + ' 分', s['海拔'] && '海拔 ' + s['海拔'] + ' m'].filter((x) => x && x !== D0.where).join('・')); }
   if (park) { const pc = { lat: park.geometry.coordinates[1], lon: park.geometry.coordinates[0] }; sub.push(`下車點離你 ${fmt(dist(R.me, pc))}${park.properties.road ? '（' + park.properties.road + '）' : ''}`); }
   if (walk) { const lo = +walk.properties.last_offroad_m || 0; sub.push(`下車後步行 ${Math.round(+walk.properties.walk_m || 0)} m${lo > 0 ? `，最後 ${Math.round(lo)} m 沒有路` : '，有路到穴邊'}`); }
   if (R.queue.length) sub.push(`附近還有 ${R.queue.length} 處，按「略過」看下一處`);
   R.cur = h;
-  $('#nrDir').innerHTML = `${dt.short} ${fmt(h.d)} <small>${dt.long.slice(dt.short.length)}</small>`;
+  $('#nrDir').innerHTML = `${dt.short} ${fmt(h.d)} <small>${Math.round(az)}°</small>`;
   const D = describe(s);
   $('#nrName').innerHTML = `${D.typ.replace(/^一(處|個)/, '')}・${X.esc(D.where)}${D.code ? ' <small>' + D.code + '</small>' : ''}`;
   $('#nrSub').textContent = sub.filter(Boolean).join('\n');
